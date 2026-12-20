@@ -9,7 +9,7 @@
   html, body {
     width: 100%; height: 100dvh; overflow: hidden; background: #030816;
     font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-    color: #f4f8ff; touch-action: none;
+    color: #fff2d8; touch-action: none;
   }
   #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
 
@@ -39,7 +39,7 @@
   .toast {
     position: fixed; left: 50%;
     transform: translateX(-50%) translateY(8px); padding: 7px 13px; border-radius: 16px;
-    background: rgba(10,20,44,.58); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    background: rgba(29,39,73,.84); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
     border: 1px solid rgba(255,255,255,.16); color: rgba(255,248,234,.95);
     width: max-content; max-width: calc(100vw - 32px); text-align: center;
     font-size: 11.5px; line-height: 1.45; letter-spacing: .05em; pointer-events: none;
@@ -51,14 +51,14 @@
   .dock {
     position: fixed; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); left: 50%;
     transform: translateX(-50%); display: flex; align-items: center; gap: 9px;
-    padding: 7px 12px; border-radius: 999px; background: rgba(10,20,44,.48);
+    padding: 7px 12px; border-radius: 999px; background: rgba(27,40,74,.76);
     backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
-    border: 1px solid rgba(255,255,255,.18); box-shadow: 0 12px 34px rgba(2,8,24,.45);
+    border: 1px solid rgba(255,235,198,.43); box-shadow: 0 12px 34px rgba(2,8,24,.45);
     z-index: 20; transition: opacity .45s, transform .45s;
   }
   .dock-btn {
     position: relative; width: 44px; height: 44px; border-radius: 50%;
-    border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.07);
+    border: 1px solid rgba(255,255,255,.12); background: rgba(200,219,255,.09);
     color: rgba(255,250,242,.92); display: flex; align-items: center; justify-content: center;
     cursor: pointer; outline: none; transition: transform .18s, background .22s, border-color .22s;
   }
@@ -130,7 +130,7 @@
   .inp-wrap { position: relative; margin-top: 14px; }
   .inp {
     width: 100%; padding: 11px 46px 11px 14px; border-radius: 13px; border: 1px solid rgba(255,255,255,.16);
-    background: rgba(255,255,255,.07); color: #fff; font-size: 13.5px; outline: none;
+    background: rgba(200,219,255,.09); color: #fff; font-size: 13.5px; outline: none;
     user-select: text; -webkit-user-select: text;
   }
   .inp:focus { border-color: rgba(255,226,156,.62); background: rgba(255,255,255,.11); }
@@ -179,7 +179,7 @@
     transform: translate(-50%, 5px); transition: transform .26s, opacity .25s;
     padding: 4px 11px; border: 1px solid #ffe7bf69; border-radius: 15px;
     font: 500 12px/1.45 -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
-    letter-spacing: .08em; color: #fff3da; background: #101a33db;
+    letter-spacing: .08em; color: #fff3da; background: #263354e0;
     box-shadow: 0 2px 10px #06112452;
   }
   body:not(.clean) .friend.greeting span { opacity: 1; transform: translate(-50%, 0); }
@@ -300,7 +300,7 @@
   const THEMES = [
     {
       label: '星河月夜 · Midnight Sapphire',
-      sky: ['#020614', '#0a1732', '#263e62'],
+      sky: ['#09122f', '#192f60', '#5a72a8'],
       aurora1: [105, 211, 231], aurora2: [130, 126, 242], auroraA: 0.27,
       moonHalo: [198, 226, 255],
       farMtn: ['#364d71', '#192e4d'], midMtn: ['#1d3453', '#0b172b'], mist: [146, 188, 234],
@@ -310,7 +310,7 @@
     },
     {
       label: '极光冰境 · Aurora Ice',
-      sky: ['#021018', '#072531', '#24525b'],
+      sky: ['#041933', '#10415b', '#549aa0'],
       aurora1: [71, 235, 183], aurora2: [123, 119, 252], auroraA: 0.45,
       moonHalo: [182, 242, 244],
       farMtn: ['#365f67', '#163843'], midMtn: ['#214651', '#091f2b'], mist: [122, 210, 214],
@@ -320,7 +320,7 @@
     },
     {
       label: '暮雪绯梦 · Rose Twilight',
-      sky: ['#100718', '#261435', '#52314e'],
+      sky: ['#1b1335', '#493061', '#b5728b'],
       aurora1: [252, 157, 188], aurora2: [194, 135, 247], auroraA: 0.34,
       moonHalo: [252, 220, 216],
       farMtn: ['#584265', '#32243e'], midMtn: ['#3e2c4d', '#1b142d'], mist: [204, 156, 186],
@@ -613,70 +613,68 @@
     return [image, image.getContext('2d')];
   }
 
-  // 月面纹理只生成一次。月海、陨石坑和辐射纹共用同一侧光照。
+  // 月面采用大块浅色月海和一道暖白月缘。纸纹固定，避免闪烁。
   function makeMoon() {
-    const size = 288, [image, c] = layer(size, size);
-    const surface = c.createImageData(size, size), rgbaPixels = surface.data;
-    const rand = seededRandom(2051224);
-    const maria = [
-      [-.39, -.20, .32, .42, .79], [-.11, -.42, .19, .20, .65], [.16, -.41, .25, .21, .87],
-      [.32, -.10, .28, .19, .78], [.57, -.06, .14, .13, .86], [-.14, .22, .32, .15, .72],
-      [-.41, .22, .23, .17, .57], [.11, .28, .18, .20, .62], [-.45, .46, .15, .16, .43]
-    ];
-    const craters = [[-.18, .53, .11, 1.28], [-.38, -.14, .083, 1.2], [.43, .32, .085, .9],
-      [.28, .58, .076, .7], [0.09, -.59, .072, 1.05], [.04, .03, .062, .8], [-.58, .34, .071, .95]];
-    for (let i = 0; i < 76; i++) {
-      const a = rand() * Math.PI * 2, d = Math.sqrt(rand()) * .99;
-      craters.push([Math.cos(a) * d, Math.sin(a) * d, .012 + rand() ** 2 * .045, .28 + rand() * .60]);
+    const [image,c] = layer(384,384);
+    c.scale(2,2);
+    c.beginPath(); c.arc(96,96,94,0,Math.PI*2); c.clip();
+    const fill = c.createRadialGradient(64,48,10,78,63,125);
+    fill.addColorStop(0,'#fffdea'); fill.addColorStop(.64,'#fff1c7'); fill.addColorStop(1,'#ffcf94');
+    c.fillStyle=fill; c.fillRect(0,0,192,192);
+    const rand=seededRandom(415);
+    for (const [x,y,r] of [[22,78,19],[41,55,15],[62,51,10],[44,70,18],[115,39,12],[130,50,17],[151,60,11],[107,62,9],[135,139,22],[106,144,12],[151,113,9],[52,121,12],[29,106,6]]) {
+      c.fillStyle = 'rgba(241,180,108,.19)';
+      c.beginPath();
+      for(let j=0;j<48;j++){
+        const a=j*Math.PI/24, q=r*(1+.08*Math.sin(a*4+x)+.04*rand());
+        c.lineTo(x+Math.cos(a)*q,y+Math.sin(a)*q*.88);
+      }
+      c.fill();
     }
-    const rays = [[-2.7,.12,.47],[-2.26,.11,.56],[-1.68,.07,.83],[-1.09,.15,.58],[-.54,.09,.63],[.1,.11,.54],[.87,.13,.31],[2.82,.12,.34]];
-
-    for (let py = 0; py < size; py++) for (let px = 0; px < size; px++) {
-      const x = (px + .5 - size / 2) / (size * .493), y = (py + .5 - size / 2) / (size * .493);
-      const rr = x * x + y * y;
-      if (rr > 1) continue;
-      const z = Math.sqrt(1 - rr);
-      const broad = noise(12 + x * 4.5, 18 + y * 4.5);
-      const middle = noise(36 + x * 15, 21 + y * 15);
-      const fine = noise(57 + x * 44, 30 + y * 44);
-      let sea = 0;
-      for (const [mx, my, rx, ry, weight] of maria) {
-        const dx = (x - mx) / rx, dy = (y - my) / ry;
-        const edge = 1.26 - dx * dx - dy * dy + (broad - .5) * .9 + (middle - .5) * .37;
-        sea = Math.max(sea, smooth(clamp01(edge)) * weight);
-      }
-      let relief = 0;
-      for (const [cx, cy, r, strength] of craters) {
-        const dx = x - cx, dy = (y - cy) * 1.06;
-        if (Math.abs(dx) > r * 1.4 || Math.abs(dy) > r * 1.4) continue;
-        const d = Math.hypot(dx, dy) / r;
-        if (d >= 1.38) continue;
-        const side = (dx * .45 + dy * .89) / (r * Math.max(.2, d));
-        const rim = Math.exp(-((d - .92) ** 2) / .033);
-        relief += (rim * (9 + 14 * side) - clamp01((.89 - d) * 2.3) * 13 + Math.max(0, 1 - d * 5) * 12) * strength;
-      }
-      const tx = x + .18, ty = y - .53, distance = Math.hypot(tx, ty);
-      if (distance > .1 && distance < .83) {
-        const a = Math.atan2(ty, tx) + (middle - .5) * .14;
-        const fade = smooth(clamp01((distance - .09) / .08));
-        for (const [dir, width, length] of rays) {
-          const angle = Math.abs(Math.atan2(Math.sin(a - dir), Math.cos(a - dir)));
-          relief += Math.max(0, 1 - angle / width) * Math.max(0, 1 - distance / length) * fade * (13 + fine * 16);
-        }
-      }
-      const light = .67 + .36 * Math.max(0, .90 * z - .28 * x - .33 * y) ** .75;
-      const tone = (222 + (broad - .5) * 25 + (middle - .5) * 22 + (fine - .5) * 15
-        + (grain(px, py) - .5) * 9 + relief - sea * 62) * light;
-      const i = (py * size + px) * 4;
-      rgbaPixels[i] = tone + 8 - (1 - light) * 18;
-      rgbaPixels[i + 1] = tone + 5 - (1 - light) * 9;
-      rgbaPixels[i + 2] = tone + 1 + (1 - light) * 18;
-      rgbaPixels[i + 3] = 255 * clamp01((1 - Math.sqrt(rr)) * size * .49);
+    for(let j=0;j<33;j++){
+      const r=rand()**3*5+1;
+      c.fillStyle=j%3?'#ffd79687':'#fffde9';
+      c.beginPath(); c.arc(192*rand(),192*rand(),r,0,Math.PI*2); c.fill();
     }
-    c.putImageData(surface, 0, 0);
+    c.beginPath(); c.arc(96,96,92,0,Math.PI*2); c.strokeStyle='#fffbd7'; c.lineWidth=5;c.stroke();
+    c.beginPath(); c.arc(96,96,85,3.28,4.79); c.strokeStyle='#fffff0'; c.lineWidth=3.2;c.lineCap='round';c.stroke();
+    for(let j=0;j<23000;j++) {
+      c.fillStyle=j%2?'#e388410c':'#ffffff35'; c.fillRect(rand()*192,rand()*192,.72,.72);
+    }
     return image;
   }
   const moonTexture = makeMoon();
+
+  // 一套颜料同时用于风景、雪堆和角色背光
+  const paints = [
+    {haze:'#eeb7ac',peak:'#728aba',slope:'#465f94',ridge:'#304775',ice:'#bccfeb',shade:'#819ccb',
+     pine:'#182f53',spruce:'#284c72',bough:'#53759c',bank:'#a8c4e5',cast:'#3c578e',ink:'#263354'},
+    {haze:'#efd2a6',peak:'#6ca1b3',slope:'#43758b',ridge:'#23516c',ice:'#c3e4e9',shade:'#79afbd',
+     pine:'#10334c',spruce:'#205463',bough:'#46879a',bank:'#a7d4d9',cast:'#30667e',ink:'#22384f'},
+    {haze:'#ffaf91',peak:'#a187a9',slope:'#755888',ridge:'#584674',ice:'#eed2db',shade:'#bb98b9',
+     pine:'#332849',spruce:'#503960',bough:'#895f89',bank:'#dbb9cf',cast:'#6e537e',ink:'#3b2c49'}
+  ];
+  function paintMix(a,b,t) {
+    const value = i=>Math.round(mix(parseInt(a.slice(i,i+2),16),parseInt(b.slice(i,i+2),16),t));
+    return 'rgb('+value(1)+','+value(3)+','+value(5)+')';
+  }
+  function wash(c,x,y,rx,ry,color,alpha) {
+    c.save(); c.translate(x,y); c.scale(rx,ry);
+    const g=c.createRadialGradient(0,0,0,0,0,1);
+    g.addColorStop(0,color); g.addColorStop(1,'transparent');
+    c.fillStyle=g;c.globalAlpha*=alpha;c.fillRect(-1,-1,2,2);c.restore();
+  }
+  function paper(w,h) {
+    const [sheet,c]=layer(w,h), data=c.createImageData(w,h), rand=seededRandom(6513);
+    for(let i=0;i<data.data.length;i+=4){
+      const v=(rand()+rand()-1);
+      data.data[i]=data.data[i+1]=data.data[i+2]=v>0?255:0;
+      data.data[i+3]=Math.abs(v)*10;
+    }
+    c.putImageData(data,0,0); return sheet;
+  }
+
+
 
   /* 5. 场景状态与实体初始化 */
   const canvas = document.getElementById('scene');
@@ -958,20 +956,18 @@
     }
   }
 
-  const RIDGES = [
-    [.64,.52,.55,.47,.56,.58,.65,.68,.68,.65,.61,.54,.49,.55,.52,.59,.62],
-    [.62,.59,.64,.55,.60,.64,.67,.70,.71,.68,.65,.61,.57,.63,.58,.64,.59],
-    [.67,.64,.66,.65,.69,.68,.71,.725,.73,.72,.70,.69,.66,.67,.64,.67,.65]
+  const RIDGES=[
+    [.555,.515,.552,.457,.54,.525,.60,.639,.656,.612,.555,.494,.536,.467,.562,.522,.564],
+    [.595,.575,.548,.607,.586,.626,.661,.691,.695,.656,.622,.61,.578,.612,.558,.575,.63],
+    [.642,.605,.635,.664,.639,.674,.689,.722,.727,.716,.687,.641,.633,.655,.626,.631,.604]
   ];
-  function ridgeY(nx, index) {
-    const points = RIDGES[index], pos = clamp01(nx) * (points.length - 1);
-    const i = Math.min(points.length - 2, Math.floor(pos));
-    const rough = (noise(nx * 48, 33 + index * 6) - .5) * .019
-      + (noise(nx * 109, 39 + index * 3) - .5) * .010;
-    return H * (mix(points[i], points[i + 1], pos - i) + rough + ridgeShift);
+  function ridgeY(x,n){
+    const pts=RIDGES[n],p=clamp01(x)*(pts.length-1),i=Math.min(pts.length-2,Math.floor(p)),t=p-i;
+    const k=mix(t,smooth(t),.74);
+    const h=mix(pts[i],pts[i+1],k)+.016*(noise(x*42,n+3)-.5)+.003*(noise(x*119,n+43)-.5);
+    return H*(.715-(.715-h)*Math.min(1,.54+W/H*.44)+ridgeShift);
   }
-  const snowY = (nx) => H * (.742 + ridgeShift - .013 * Math.sin(nx * Math.PI) + .006 * Math.sin(nx * Math.PI * 3 + .65));
-
+  const snowY=x=>H*(.726+ridgeShift+.012*Math.sin(x*6.1+1)+.008*Math.sin(x*14+.9));
   function galaxyY(x) {
     return .635 - .54 * x + .034 * Math.sin(x * 5 + .4);
   }
@@ -1039,173 +1035,153 @@
   }
 
   function paintTerrain(th) {
-    const top = Math.floor(H * (.43 + ridgeShift));
-    const scale = Math.min(DPR, 1.4, 1560 / W, 1000 / H);
-    const [image, c] = layer(W * scale, (H - top) * scale);
-    const rand = seededRandom(241224);
-    const verts = Math.max(96, Math.ceil(W / 7));
-    c.setTransform(image.width / W, 0, 0, image.height / (H - top), 0, 0);
-    c.translate(0, -top);
-
-    function intoSilhouette(yAt) {
-      c.beginPath(); c.moveTo(0, H);
-      for (let i = 0; i <= verts; i++) c.lineTo(W * i / verts, yAt(i / verts));
-      c.lineTo(W, H); c.closePath();
+    const P=paints[themeIdx], rand=seededRandom(9024);
+    const top=Math.floor(H*(.29+ridgeShift)), scale=Math.min(DPR,2,2440/W,1740/H);
+    const [image,c]=layer(W*scale,(H-top)*scale);
+    c.setTransform(image.width/W,0,0,image.height/(H-top),0,0); c.translate(0,-top);
+    c.lineJoin=c.lineCap='round';
+    const Y=t=>H*(t+ridgeShift);
+    function silhouette(fn,fill,stroke,width=1) {
+      c.beginPath(); c.moveTo(-1,H);
+      for(let i=-1;i<=W+2;i+=2)c.lineTo(i,fn(i/W));
+      c.lineTo(W+2,H); c.closePath(); c.fillStyle=fill; c.fill();
+      if(stroke){ c.lineWidth=width;c.strokeStyle=stroke;c.stroke(); }
     }
-    function fog(y, wide, tall, intensity) {
-      c.save(); c.translate(W * .50, H * (y + ridgeShift)); c.scale(W * wide, H * tall);
-      const g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
-      g.addColorStop(0, rgba(th.mist, intensity));
-      g.addColorStop(.5, rgba(th.mist, intensity * .42));
-      g.addColorStop(1, rgba(th.mist, 0));
-      c.fillStyle = g; c.fillRect(-1, -1, 2, 2); c.restore();
+    function grad(a,b,...colors) {
+      const g=c.createLinearGradient(0,a,0,b);
+      colors.forEach((s,i)=>g.addColorStop(i/(colors.length-1),s));return g;
     }
-
-    for (let n = 0; n < RIDGES.length; n++) {
-      const yAt = x => ridgeY(x, n);
-      intoSilhouette(yAt);
-      const fill = c.createLinearGradient(0, H * (.47 + n * .07 + ridgeShift), 0, H * (.78 + ridgeShift));
-      fill.addColorStop(0, n === 0 ? th.farMtn[0] : th.midMtn[0]);
-      fill.addColorStop(1, n < 2 ? th.farMtn[1] : th.midMtn[1]);
-      c.fillStyle = fill; c.fill();
+    wash(c,W*.47,Y(.61),W*.87,H*.28,P.haze,.31);
+    wash(c,W*.55,Y(.62),W*.65,H*.12,P.haze,.38);
+    // 细长的云带在山脊后散开。
+    for(let i=0;i<17;i++){
+      const x=rand()*W, y=Y(.38+rand()*.22), r=W*(.07+.17*rand());
+      c.globalAlpha=.04+.08*rand();c.fillStyle=i%3?P.ice:P.haze;
+      c.beginPath();c.moveTo(x-r,y);c.quadraticCurveTo(x-r*.57,y+1,x-r*.21,y-H*.008);
+      c.quadraticCurveTo(x,y-H*.016,x+r*.35,y-H*.005);
+      c.lineTo(x+r,y);c.quadraticCurveTo(x,y+H*.005,x-r,y);c.fill();
+    }
+    c.globalAlpha=1;
+    // 雪峰的轮廓从两侧向中央的山谷降低。
+    for(let n=0;n<3;n++){
+      const y=x=>ridgeY(x,n);
+      silhouette(y,grad(Y(.46+n*.063),Y(.715),[P.peak,P.slope,P.ridge][n],n===2?P.slope:P.peak));
       c.save(); c.clip();
-      // Draw slanted snow faces on selected peaks, clipped to each ridgeline.
-      for (let j = 1; j < RIDGES[n].length - 1; j++) {
-        const list = RIDGES[n];
-        if (list[j] >= list[j - 1] || list[j] >= list[j + 1]) continue;
-        const x = j / (list.length - 1), y = yAt(x), span = .035 + rand() * .037;
-        const depth = H * (.055 + rand() * .055);
-        const face = c.createLinearGradient(0, y, 0, y + depth);
-        face.addColorStop(0, rgba(th.moonHalo, n === 0 ? .27 : n === 1 ? .16 : .09));
-        face.addColorStop(1, rgba(th.moonHalo, 0));
-        c.fillStyle = face;
-        c.beginPath(); c.moveTo(W * x, y);
-        for (let k = 1; k <= 6; k++) {
-          const nx = Math.max(0, x - span * k / 6);
-          c.lineTo(W * nx, yAt(nx));
+      if(n<2){
+        for(let j=1;j<RIDGES[n].length-1;j++){
+          const pts=RIDGES[n];
+          if(pts[j]>=Math.min(pts[j-1],pts[j+1]))continue;
+          const x=j/(pts.length-1), a=y(x);
+          const w=W/(pts.length-1), h=H*(n?.042:.065);
+          c.save();c.translate(x*W,a);c.scale(w,h);
+          c.fillStyle=grad(-.4,1.24,n?P.shade:P.ice,n?P.peak:P.shade);
+          c.beginPath(); c.moveTo(-.91,-.48); c.lineTo(.95,-.47); c.lineTo(.79,.54);
+          c.bezierCurveTo(.66,.66,.66,.54,.53,.7); c.quadraticCurveTo(.44,.78,.31,.63);
+          c.bezierCurveTo(.08,.33,.26,1.05,-.035,.64);
+          c.bezierCurveTo(-.27,.35,-.34,1.07,-.51,.91);
+          c.bezierCurveTo(-.68,.73,-.82,.74,-.89,.48);c.fill();
+          c.fillStyle=n?P.ridge:P.slope;c.globalAlpha=.31;
+          c.beginPath();c.moveTo(-.02,.015);
+          c.bezierCurveTo(.38,.09,.19,.41,.51,.6);c.quadraticCurveTo(.74,.84,.96,1.10);
+          c.bezierCurveTo(.82,1.08,.83,1.31,.34,.95);
+          c.bezierCurveTo(.21,.76,.36,.7,-.02,.015);c.fill();c.restore();
         }
-        c.lineTo(W * (x - span * .54), y + depth * .77);
-        c.lineTo(W * (x - span * .24), y + depth * .52);
-        c.lineTo(W * (x - span * .31), y + depth);
-        c.lineTo(W * (x + span * .20), y + depth * .63);
-        c.closePath(); c.fill();
       }
       c.restore();
-      if (n < 2) fog(.659 + n * .044, .71, .073, n === 0 ? .32 : .23);
+      wash(c,W*.5,Y(.644+n*.04),W*.82,H*.119,P.ice,n===0?.32:.21);
     }
-
-    // 山脚两侧的针叶林。固定林线与每棵松树的种子，切换月色时保留构图。
-    const needles = seededRandom(742027);
-    function fir(x, base, h, far) {
-      const half = h * (.142 + needles() * .125);
-      const lean = (needles() - .5) * h * .094;
-      const tiers = Math.max(6, Math.min(19, Math.round(h * .19 + 5)));
-      const bark = far ? th.midMtn[0] : th.midMtn[1];
-      const lit = far ? .095 : .14 + needles() * .19;
-      const offsets = [];
-      c.save(); c.translate(x, base - h);
-      c.transform(1, 0, -lean / h, 1, lean, 0);
-      c.fillStyle = bark;
-      c.beginPath();
-      c.moveTo(0, 0); c.lineTo(half * .32, h * .88);
-      c.lineTo(h * .018, h * .88); c.lineTo(h * .018, h * 1.04);
-      c.lineTo(-h * .018, h * 1.04); c.lineTo(-h * .018, h * .88);
-      c.lineTo(-half * .32, h * .88); c.closePath(); c.fill();
-      c.beginPath();
-      // Tiers overlap, with different lengths and droop on each side.
-      for (let j = 0; j < tiers; j++) {
-        const u = (j + .6) / tiers;
-        const topY = h * (.015 + u * .79);
-        const depth = h * (.074 + .092 * u + needles() * .022);
-        for (const side of [-1, 1]) {
-          const reach = side * half * (.11 + .94 * Math.pow(u, .88)) * (.71 + .45 * needles());
-          const y = topY + h * .022 * (needles() - .5);
-          const fall = depth * (.49 + .46 * needles());
-          c.moveTo(0, y - depth * .31);
-          c.quadraticCurveTo(reach * .46, y + fall * .80, reach, y + fall);
-          for (let i = 4; i > 0; i--) {
-            const t = i / 5;
-            c.lineTo(reach * t, y + fall * (1.23 * t - .26 * t * t) + depth * (.16 + needles() * .23));
-            c.lineTo(reach * (t + .028), y + fall * t + depth * (.35 + needles() * .26));
-          }
-          c.lineTo(0, y + depth * .55); c.closePath();
-          if (needles() < (side < 0 ? .65 : .30)) offsets.push([reach, y, fall, depth]);
+    // 在不规则的深色松枝上叠一笔弧形的厚雪。
+    function fir(x,y,h,depth) {
+      const r=h*(.155+rand()*.135), tiers=4+Math.floor(rand()*3);
+      c.save();c.translate(x,y-h);c.transform(1,0,(rand()-.5)*.12,1,0,0);
+      c.lineWidth=Math.max(.65,h*.038);c.strokeStyle=depth===2?P.pine:P.ridge;
+      c.beginPath();c.moveTo(0,h*.15);c.lineTo(0,h*1.05);c.stroke();
+      for(let j=tiers-1;j>=0;j--){
+        const t=j/(tiers-1), base=(.23+t*.684)*h, width=r*(.26+.74*t);
+        const high=(.247+t*.106)*h;
+        const left=width*(.72+.4*rand()),right=width*(.78+.36*rand());
+        const a=base-high, l=base-high*rand()*.19, b=base-high*.12*rand();
+        c.fillStyle=depth===0?P.ridge:depth===1?P.spruce:j%2?P.pine:paintMix(P.pine,P.spruce,.32);
+        c.beginPath();c.moveTo(0,a);
+        c.bezierCurveTo(-left*.18,a+high*.04,-left*.42,l-high*.36,-left,l-high*.13);
+        c.quadraticCurveTo(-left*1.17,l+.04*high,-left*.51,l-.02*high);
+        c.quadraticCurveTo(-left*.18,base+high*.12,right*.16,base);
+        c.quadraticCurveTo(right*.5,base+.1*high,right*.67,b);
+        c.quadraticCurveTo(right*1.26,b+.04*high,right*.93,b-.12*high);
+        c.bezierCurveTo(right*.51,b-.31*high,right*.18,a,0,a); c.fill();
+        if(depth<1||h<16)continue;
+        const u=a+high*(j?.29:.013);
+        c.fillStyle=depth===1?P.bough:paintMix(P.bough,P.shade,.25+.48*rand());
+        c.beginPath();c.moveTo(0,u);
+        c.bezierCurveTo(-left*.26,u,-left*.42,l-high*.42,-left*.95,l-high*.22);
+        c.bezierCurveTo(-left*1.19,l-high*.07,-left*.67,l-high*.065,-left*.5,l-high*.16);
+        c.quadraticCurveTo(-left*.22,base-high*.09,0,base-high*.32);
+        c.bezierCurveTo(right*.23,b-high*.17,right*.43,b-high*.09,right*.54,b-high*.23);
+        c.bezierCurveTo(right*1.04,b-high*.04,right*1.12,b-high*.21,right*.76,b-high*.36);
+        c.quadraticCurveTo(right*.46,b-high*.49,right*.12,u);c.fill();
+        if(depth===2){
+          c.beginPath();c.moveTo(-left*.94,l-high*.205);
+          c.quadraticCurveTo(-left*.12,l-high*.55,0,u);
+          c.quadraticCurveTo(-left*.28,l-high*.2,-left*.94,l-high*.205);
+          c.fillStyle=P.ice;c.fill();
         }
       }
-      c.fill();
-      c.fillStyle = rgba(th.moonHalo, lit);
-      c.beginPath();
-      for (const [reach, y, fall, depth] of offsets) {
-        const t = .55 + .38 * needles();
-        c.moveTo(reach * .015, y - depth * .08);
-        c.quadraticCurveTo(reach * .36, y + fall * .68, reach * t, y + fall * t * 1.045);
-        c.quadraticCurveTo(reach * t * .90, y + fall * t + depth * .16, reach * t * .70, y + fall * t + depth * .075);
-        c.lineTo(reach * t * .63, y + fall * t * .90 + depth * .13);
-        c.quadraticCurveTo(reach * .20, y + fall * .70, reach * .015, y - depth * .08);
-      }
-      c.fill(); c.restore();
+      c.restore();
     }
-
-    for (const far of [true, false]) {
-      for (const side of [0, 1]) {
-        const end = (far ? .385 : .32) - side * .018;
-        const start = side ? 9 : 2;
-        const maxH = Math.min(H * (far ? .088 : .157), W * (far ? .11 : .255));
-        const at = u => side ? 1 - end * u : end * u;
-        const line = u => {
-          const n = at(u);
-          return snowY(n) - H * (far ? .012 + .051 * (1 - u) : .015 * (1 - u))
-            - H * .014 * noise(u * 5.5, start + (far ? 21 : 0)) * (1 - u);
-        };
-        c.save();
-        c.globalAlpha = far ? .78 : .97;
-        const tint = far ? th.midMtn[0] : th.midMtn[1];
-        const fade = c.createLinearGradient(at(.74) * W, 0, at(1) * W, 0);
-        fade.addColorStop(0, tint); fade.addColorStop(1, 'transparent');
-        c.fillStyle = fade;
-        c.beginPath(); c.moveTo(W * side, H);
-        for (let j = 0; j <= 90; j++) c.lineTo(W * at(j / 90), line(j / 90));
-        c.lineTo(W * at(1), H); c.closePath(); c.fill();
-        // Several pockets of taller trees interrupt the receding silhouette.
-        for (let distance = 0; distance < end * W;) {
-          const u = distance / (end * W);
-          const group = .53 + .61 * noise(7.6 * u, start + (far ? 7 : 0));
-          const h = Math.max(3, maxH * group * (1 - .82 * u) * (.50 + .68 * needles()));
-          const base = line(u) + h * (.10 + needles() * .09);
-          c.globalAlpha = (far ? .82 : 1) * (1 - smooth(clamp01((u - .78) / .22)));
-          fir(W * at(u), base, h, far);
-          distance += Math.max(2.6, h * (.064 + needles() * (far ? .10 : .15)));
+    for(let d=0;d<3;d++){
+      const base=x=>snowY(x)+H*((d-1)*.016-.012-(.029+.013*d)*(1-Math.sin(Math.PI*x))+.022*(noise(x*6,d+42)-.5));
+      silhouette(base,[P.ridge,P.spruce,P.pine][d]);
+      const reach=[.46,.39,.332][d];
+      for(let side=0;side<2;side++){
+        for(let t=0;t<1;){
+          const x=side?1-reach*t:reach*t;
+          const h=Math.min(W*(.088+.13*d),H*(.072+.083*d))*(.39+.73*rand())*(1-.87*t)*(.65+.56*noise(x*13,d+4));
+          fir(x*W,base(x)+h*.11,Math.max(h,2.5),d);
+          t+=Math.max(2.4,h*(.17+d*.044))/(W*reach);
+        }
+      }
+      if(d<2)wash(c,W*.5,Y(.713),W*.91,H*.092,P.ice,.25);
+    }
+    // 远处林间的窗灯
+    for(const x of [.084,.109,.205,.209,.225,.264,.766,.784,.849,.883,.936]){
+      const y=snowY(x)-H*(.009+.012*rand());
+      wash(c,x*W,y,7,6,'#ffba62',.59);c.fillStyle='#ffe8ad'; c.fillRect(x*W,y,1.9,2);
+    }
+    silhouette(snowY,grad(Y(.69),H,P.ice,P.bank,P.shade,P.cast),P.ice,2);
+    c.save();c.clip();
+    wash(c,W*.54,Y(.734),W*.49,H*.12,'#fff0cc',.59);
+    const ground=friends[1].y;
+    for(let i=0;i<5;i++){
+      const y=x=>Y(.768+i*.056+.024*Math.sin(x*5.56+i*3.7)+.017*Math.sin(x*8+i));
+      silhouette(y,grad(Y(.725+i*.056),Y(.84+i*.056),i<3?P.ice:P.shade,P.cast+'00'),P.ice+'54',1);
+    }
+    // 两串浅浅的脚印，通向树下
+    for(const side of [-1,1]){
+      const end=friends[1+side], n=Math.min(26,Math.floor(10*W/H)+6);
+      for(let i=0;i<n;i++){
+        const t=(i+.3)/n,r=H*(.004+.0025*t);
+        const x=mix(end.x+side*end.h*.38,W*(.5+.46*side),t);
+        const y=ground+H*(.092*t+.025*Math.sin(t*7+side*.8)+(i%2-.5)*.011);
+        c.save();c.translate(x,y);c.rotate(-.65*side);c.scale(r*1.16,r*.75);
+        for(const [u,v,q] of [[0,0,.63],[-.67,-.62,.24],[-.07,-.99,.26],[.56,-.78,.24]]){
+          c.fillStyle=P.ice+'75'; c.beginPath();c.arc(u,v+.2,q,0,Math.PI*2);c.fill();
+          c.fillStyle=P.cast+'66';c.beginPath();c.arc(u,v,q,0,Math.PI*2);c.fill();
         }
         c.restore();
       }
-      if (far) fog(.693, .92, .052, .27);
     }
-
-    intoSilhouette(snowY);
-    const snowFill = c.createLinearGradient(0, H * (.72 + ridgeShift), 0, H);
-    [0, .22, .49, .78, 1].forEach((v, i) => snowFill.addColorStop(v, th.snow[i]));
-    c.fillStyle = snowFill; c.fill();
-    c.save(); c.clip();
-    fog(.741, .54, .052, .36);
-    for (let j = 0; j < 24; j++) {
-      const x = W * rand(), y = H * (.76 + ridgeShift + rand() * (.24 - ridgeShift));
-      const len = Math.min(H * .28, W * .21) * (.14 + rand() * .86);
-      const drift = c.createLinearGradient(x - len, 0, x + len, 0);
-      drift.addColorStop(0, rgba(th.mist, 0));
-      drift.addColorStop(.54, rgba(th.moonHalo, .033 + rand() * .1));
-      drift.addColorStop(1, rgba(th.mist, 0));
-      c.fillStyle = drift; c.beginPath();
-      c.ellipse(x, y, len, .7 + rand() * 2.5, -.045, 0, Math.PI * 2);
-      c.fill();
+    for(let j=0;j<.0013*W*H;j++){
+      c.fillStyle=j%3?P.ice+'99':P.cast+'44';
+      c.beginPath();c.ellipse(rand()*W,Y(.72)+rand()*(H-Y(.72)),.24+rand()*1.4,.18+rand()*.62,0,0,Math.PI*2);c.fill();
     }
     c.restore();
-    fog(.73, .72, .038, .20);
-    return { image, top };
+    return {image,top};
   }
+
 
   function drawNightSky(th, time) {
     if (!backdrop || backdrop.theme !== themeIdx) {
-      backdrop = { theme: themeIdx, sky: paintSky(th), aurora: makeAurora(th), terrain: paintTerrain(th) };
+      backdrop = { theme: themeIdx, sky: paintSky(th), aurora: makeAurora(th), terrain: paintTerrain(th), paper:paper(Math.min(1500,Math.ceil(W)), Math.min(980,Math.ceil(H))) };
     }
     ctx.drawImage(backdrop.sky, 0, 0, W, H);
     ctx.save(); ctx.globalCompositeOperation = 'screen';
@@ -1222,7 +1198,8 @@
       if (s.hero) {
         const r = s.r * 5.2;
         ctx.drawImage(gWhite, s.x - r, s.y - r, r * 2, r * 2);
-        drawStar4(ctx, s.x, s.y, s.r * 2.4, s.r * .44, s.tn);
+        ctx.save();ctx.translate(s.x,s.y);ctx.scale(.8,1.15);ctx.rotate(.12*Math.sin(s.ph));
+        drawStar4(ctx,0,0,s.r*2.25,s.r*.49,s.ph<3?'#ffde9c':s.tn);ctx.restore();
       } else {
         ctx.fillStyle = s.tn; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill();
       }
@@ -1241,6 +1218,11 @@
     halo.addColorStop(1, rgba(th.moonHalo, 0));
     ctx.fillStyle = halo; ctx.fillRect(x - r * 4.65, y - r * 4.65, r * 9.3, r * 9.3);
     ctx.restore();
+    ctx.strokeStyle='#ffefb54d';ctx.lineWidth=1.1;
+    ctx.beginPath();ctx.arc(x,y,r*1.1,.13,1.48);ctx.stroke();
+    ctx.beginPath();ctx.arc(x,y,r*1.13,3.42,4.76);ctx.stroke();
+    drawStar4(ctx,x+r*.90,y-r*.86,r*.134,r*.033,'#ffedb5');
+    drawStar4(ctx,x+r*1.27,y-r*.55,r*.065,r*.014,'#fff3cd');
     ctx.drawImage(moonTexture, x - r, y - r, r * 2, r * 2);
   }
 
@@ -1248,9 +1230,9 @@
     treePts = [];
     const Ht = L.treeH, Rt = L.treeR;
     const coneR = (u) => Rt * Math.pow(u, 0.88) * (0.78 + 0.34 * Math.pow((u * 7) % 1, 0.72));
-    for (let i = 0; i < 720; i++) {
+    for (let i = 0; i < 895; i++) {
       const u = Math.pow(Math.random(), 0.78);
-      treePts.push({ t: 'd', u, r: coneR(u) * (0.35 + 0.66 * Math.sqrt(Math.random())), a: Math.random() * 6.283, y: -Ht * (1 - u), s: 0.9 + Math.random() * 1.4, ph: Math.random() * 6.283, sp: 1.2 + Math.random() * 2, tn: Math.random() });
+      treePts.push({ t: 'd', u, r: coneR(u) * (0.39 + 0.62 * Math.sqrt(Math.random())), a: Math.random() * 6.283, y: -Ht * (1 - u), s: 0.9 + Math.random() * 1.4, ph: Math.random() * 6.283, sp: 1.2 + Math.random() * 2, tn: Math.random() });
     }
     for (let s = 0; s < 2; s++) {
       for (let i = 0; i < 130; i++) {
@@ -1308,8 +1290,8 @@
     L.moonX = W * (portrait ? .22 : .23);
     L.moonY = H * (portrait ? .18 : .205);
     L.moonR = Math.max(26, Math.min(72, Math.min(W, H) * (portrait ? .088 : .085)));
-    L.treeX = W * 0.5; L.treeH = H * 0.50;
-    L.treeR = Math.min(W * 0.27, L.treeH * 0.30, 132);
+    L.treeX = W * 0.5; L.treeH = H * 0.555;
+    L.treeR = Math.min(W * 0.27, L.treeH * 0.314, 158);
     placeFriends();
     backdrop = null;
     initEntities(); buildTree();
@@ -1468,22 +1450,27 @@
       if (tw > 0.26) drawStar4(ctx, g.x, g.y, g.r * (2.4 + tw * 1.8), g.r * 0.38, `rgba(255,252,245,${tw * 0.8})`);
     }
     const rAge = time - S.rippleT, rBoost = (rAge >= 0 && rAge < 1.8) ? Math.sin((1 - rAge / 1.8) * Math.PI) * 0.32 : 0;
-    const br = 0.92 + 0.08 * Math.sin(time * 1.8) + rBoost, pRx = safeR(L.treeR * 1.65 * (1 + rBoost * 0.22));
-    ctx.translate(L.treeX, L.treeY + 6); ctx.scale(pRx, pRx * .31);
+    const br = 0.92 + 0.08 * Math.sin(time * 1.8) + rBoost, pRx = safeR(L.treeR * 1.88 * (1 + rBoost * 0.22));
+    ctx.translate(L.treeX, L.treeY + friends[1].h*.48); ctx.scale(pRx, Math.max(friends[1].h*1.44,pRx*.46));
     const pGr = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-    pGr.addColorStop(0, `rgba(255,226,158,${Math.min(0.57, 0.39 * br)})`);
-    pGr.addColorStop(0.43, `rgba(255,192,112,${Math.min(0.26, 0.15 * br)})`);
+    pGr.addColorStop(0, `rgba(255,226,158,${Math.min(0.57, 0.47 * br)})`);
+    pGr.addColorStop(0.43, `rgba(255,192,112,${Math.min(0.26, 0.20 * br)})`);
     pGr.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = pGr; ctx.fillRect(-1, -1, 2, 2);
     ctx.restore();
 
     // 6) 纯粹无绿 3D 粒子圣诞树
     if (!S.dragTree) { S.rotY += S.rotVel * dt; S.rotVel += (0.20 - S.rotVel) * Math.min(1, dt * 2.4); }
+    // 松影衬托最底部的金色灯串。
+    for(let k=0;k<11;k++) {
+      const t=(k+1)/11;
+      wash(ctx,L.treeX,L.treeY-L.treeH*.391*(1-t)-9,L.treeR*(.14+t*.85),L.treeH*.113,paints[themeIdx].pine,.186);
+    }
     const fov = 560, topY = L.treeY - L.treeH * (fov / (fov + 220)), proj = [];
     for (let i = 0; i < treePts.length; i++) {
       const p = treePts[i], a = (p.t === 'r' ? p.a - time * 0.45 : p.a) + S.rotY;
       const x3 = Math.cos(a) * p.r, z3 = Math.sin(a) * p.r, sc = fov / Math.max(120, fov + z3 + 220);
-      const df = Math.max(0.3, Math.min(1, (L.treeR - z3) / Math.max(1, L.treeR * 2)));
+      const df = Math.max(0.52, Math.min(1, (L.treeR - z3) / Math.max(1, L.treeR * 2)));
       let rb = 0;
       if (rAge >= 0 && rAge < 1.8) { const d = Math.abs(p.u - (1 - rAge / 1.5)); if (d < 0.15) rb = (1 - d / 0.15) * (1 - rAge / 1.8); }
       proj.push({ p, sx: L.treeX + x3 * sc, sy: L.treeY + p.y * sc, z3, sc, df, rb });
@@ -1491,12 +1478,12 @@
     proj.sort((a, b) => b.z3 - a.z3);
 
     for (let i = 0; i < proj.length; i++) {
-      const { p, sx, sy, sc, df, rb } = proj[i], tw = 0.55 + 0.45 * Math.sin(time * p.sp + p.ph);
+      const { p, sx, sy, sc, df, rb } = proj[i], tw = 0.68 + 0.32 * Math.sin(time * p.sp + p.ph);
       if (p.t === 'o') {
         const col = th.orbs[p.ci], rad = safeR(p.s * sc * (1 + rb * 0.28));
         ctx.globalCompositeOperation = 'source-over';
         const og = ctx.createRadialGradient(sx - rad * 0.3, sy - rad * 0.3, safeR(rad * 0.12), sx, sy, rad);
-        og.addColorStop(0, '#fff'); og.addColorStop(0.3, rgba(col, 0.96)); og.addColorStop(1, 'rgba(8,12,24,0.85)');
+        og.addColorStop(0, '#fff'); og.addColorStop(0.58, rgba(col, 1)); og.addColorStop(1, 'rgba(86,35,52,0.63)');
         ctx.fillStyle = og; ctx.beginPath(); ctx.arc(sx, sy, rad, 0, 6.283); ctx.fill();
         ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = Math.min(1, (0.34 + 0.34 * tw) * df + rb * 0.4);
         ctx.drawImage(gWhite, sx - rad * 2.1, sy - rad * 2.1, rad * 4.2, rad * 4.2); ctx.globalAlpha = 1;
@@ -1507,12 +1494,12 @@
         const bl = Math.pow(0.5 + 0.5 * Math.sin(time * p.sp + p.ph), 4.5);
         if (bl > 0.18 || rb > 0.2) { const r = safeR(p.s * sc * (0.7 + bl * 0.75 + rb * 0.6)); ctx.globalAlpha = Math.min(1, (bl * 0.9 + rb * 0.7) * df); ctx.drawImage(gGlint, sx - r, sy - r, r * 2, r * 2); ctx.globalAlpha = 1; }
       } else if (p.t === 'r') {
-        const wv = 0.55 + 0.45 * Math.sin(time * 3 - p.u * 12 + p.ph), a = Math.min(1, (0.46 + 0.54 * wv) * df + rb * 0.55);
+        const wv = 0.55 + 0.45 * Math.sin(time * 3 - p.u * 12 + p.ph), a = Math.min(1, (0.68 + 0.32 * wv) * df + rb * 0.55);
         const rad = safeR(p.s * sc * (1 + wv * 0.3 + rb * 0.45));
         ctx.fillStyle = rgba(p.pr ? th.white : th.gold, a); ctx.beginPath(); ctx.arc(sx, sy, safeR(rad * 0.65), 0, 6.283); ctx.fill();
         ctx.globalAlpha = a * 0.5; ctx.drawImage(p.pr ? gWhite : gGold, sx - rad * 1.9, sy - rad * 1.9, rad * 3.8, rad * 3.8); ctx.globalAlpha = 1;
       } else {
-        let col = p.tn > 0.78 ? th.gold : p.tn > 0.52 ? th.white : p.tn > 0.26 ? th.ice : th.silver;
+        let col = p.tn > 0.41 ? th.gold : p.tn > 0.20 ? th.white : th.ice;
         let a = (0.28 + 0.48 * tw) * df, rad = safeR(p.s * sc);
         if (rb > 0.05) { col = S.rippleCol || th.gold; a = Math.min(1, a + rb * 0.65); rad = safeR(rad * (1 + rb * 0.55)); }
         ctx.fillStyle = rgba(col, a); ctx.beginPath(); ctx.arc(sx, sy, safeR(rad * 0.85), 0, 6.283); ctx.fill();
@@ -1531,6 +1518,7 @@
     ctx.restore(); ctx.globalCompositeOperation = 'source-over';
 
     drawFriends(time, th);
+    ctx.drawImage(backdrop.paper,0,0,W,H);
 
     // 7) 专属圣诞星愿座与三段式放飞演出
     if (wishStars.length >= 2) {
