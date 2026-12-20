@@ -267,12 +267,12 @@
   <div class="title-cn">星月平安夜</div>
 </header>
 
-<button id="song-pill" class="song-pill" type="button">♪ 平安夜 · 切歌</button>
+<button id="song-pill" class="song-pill show" type="button">♪ 平安夜 · 切歌</button>
 <div id="toast" class="toast"></div>
 <div id="pop" class="pop"><div id="pop-t" class="pop-t"></div><div id="pop-m" class="pop-m"></div></div>
 
 <nav class="dock" aria-label="场景控制栏">
-  <button id="b-music" class="dock-btn" title="八音盒音乐" aria-label="播放或暂停八音盒">
+  <button id="b-music" class="dock-btn active" title="背景音乐开关（互动音效常开）" aria-label="播放或暂停背景音乐">
     <div class="waves"><span></span><span></span><span></span><span></span></div>
   </button>
   <button id="b-theme" class="dock-btn" title="切换夜空氛围" aria-label="切换夜空氛围">
@@ -465,7 +465,7 @@
   class MusicBoxEngine {
     constructor(onChange) {
       this.ctx = null; this.filter = null; this.songBus = null; this.sfxBus = null;
-      this.unlocked = false; this.playing = false; this.timer = null;
+      this.unlocked = false; this.playing = false; this.started = false; this.timer = null;
       this.songIdx = 0; this.evIdx = 0; this.startAt = 0;
       this.onChange = onChange || (() => {});
       const sn = buildSilentNight(), mc = buildMerryChristmas();
@@ -510,16 +510,38 @@
 
           this.sfxBus = this.ctx.createGain(); this.sfxBus.gain.value = 1;
           this.sfxBus.connect(this.filter);
+          this.ctx.onstatechange = () => {
+            if (this.ctx && this.ctx.state === 'running') {
+              this.unlocked = true;
+              if (this.playing && !this.started) this.beginPlayback();
+            }
+          };
         }
-        if (this.ctx.state === 'suspended' && this.ctx.resume) this.ctx.resume().catch(() => {});
+        if (this.ctx.state !== 'running' && this.ctx.resume) {
+          this.ctx.resume().then(() => {
+            if (this.ctx && this.ctx.state === 'running') {
+              this.unlocked = true;
+              if (this.playing && !this.started) this.beginPlayback();
+            }
+          }).catch(() => {});
+        }
         if (!this.unlocked) {
           const buf = this.ctx.createBuffer(1, 1, 22050);
           const src = this.ctx.createBufferSource();
           src.buffer = buf; src.connect(this.ctx.destination); src.start(0);
-          this.unlocked = true;
+          if (this.ctx.state === 'running') this.unlocked = true;
         }
         return this.ctx;
       } catch (_) { return null; }
+    }
+    isAudible() { return !!(this.playing && this.started && this.ctx && this.ctx.state === 'running'); }
+    beginPlayback() {
+      if (!this.playing || !this.ctx || this.ctx.state !== 'running' || this.started) return false;
+      this.started = true;
+      clearInterval(this.timer);
+      this.freshBus(); this.evIdx = 0; this.startAt = this.ctx.currentTime + 0.04;
+      this.schedule(); this.timer = setInterval(() => this.schedule(), 25);
+      return true;
     }
     freshBus() {
       if (!this.ctx || !this.filter) return null;
@@ -561,28 +583,38 @@
         mk('triangle', Math.min(11000, freq * 4), v * 0.035, 0.002, 0.022);
       } catch (_) {}
     }
+    // 互动音效常开不可关闭，独立于背景音乐播放状态
     fx(notes, step = 0.06, vol = 0.068, dec = 1.5) {
-      if (!this.playing || !this.ctx || !this.sfxBus) return;
-      const now = this.ctx.currentTime + 0.008;
-      notes.forEach((n, i) => this.note(NOTES[n], now + i * step, vol, dec, this.sfxBus));
+      const ctx = this.unlock();
+      if (!ctx || !this.sfxBus) return;
+      const fire = () => {
+        if (!this.ctx || !this.sfxBus || this.ctx.state !== 'running') return;
+        const now = this.ctx.currentTime + 0.008;
+        notes.forEach((n, i) => this.note(NOTES[n], now + i * step, vol, dec, this.sfxBus));
+      };
+      if (ctx.state === 'running') fire();
+      else if (ctx.resume) ctx.resume().then(fire).catch(() => {});
     }
     toggle() { if (this.playing) { this.stop(); return false; } this.start(); return true; }
     start() {
-      const ctx = this.unlock(); if (!ctx) return;
-      this.playing = true; clearInterval(this.timer);
-      this.freshBus(); this.evIdx = 0; this.startAt = ctx.currentTime + 0.04;
-      this.schedule(); this.timer = setInterval(() => this.schedule(), 25);
+      const ctx = this.unlock();
+      this.playing = true; this.started = false;
+      clearInterval(this.timer); this.timer = null;
       this.onChange(this.songs[this.songIdx], false);
+      if (ctx && ctx.state === 'running') this.beginPlayback();
     }
-    stop() { this.playing = false; clearInterval(this.timer); this.timer = null; this.fadeBus(); }
+    stop() { this.playing = false; this.started = false; clearInterval(this.timer); this.timer = null; this.fadeBus(); }
     next() {
       this.songIdx = (this.songIdx + 1) % this.songs.length;
       if (!this.playing) { this.start(); return; }
-      this.freshBus(); this.evIdx = 0; this.startAt = this.ctx.currentTime + 0.05;
-      this.schedule(); this.onChange(this.songs[this.songIdx], true);
+      const ctx = this.unlock();
+      this.started = false;
+      clearInterval(this.timer); this.timer = null;
+      this.onChange(this.songs[this.songIdx], true);
+      if (ctx && ctx.state === 'running') this.beginPlayback();
     }
     schedule() {
-      if (!this.playing || !this.ctx || !this.songBus) return;
+      if (!this.playing || !this.ctx || !this.songBus || this.ctx.state !== 'running') return;
       const horizon = this.ctx.currentTime + 0.15;
       let song = this.songs[this.songIdx];
       while (true) {
@@ -2154,14 +2186,47 @@
   const wInp = document.getElementById('w-inp'), wCnt = document.getElementById('w-cnt');
   const wBook = document.getElementById('w-book'), wBookT = document.getElementById('w-book-t'), wBookL = document.getElementById('w-book-l');
 
+  function syncMusicUI() {
+    bMusic.classList.toggle('active', musicBox.playing);
+    songPill.classList.toggle('show', musicBox.playing);
+  }
+  const wakeEvents = ['pointerdown', 'touchstart', 'keydown'];
+  function detachAudioWake() {
+    wakeEvents.forEach(ev => window.removeEventListener(ev, wakeAudio, true));
+  }
+  function wakeAudio(e) {
+    if (e && e.target && e.target.closest && e.target.closest('#b-music')) return;
+    const ctx = musicBox.unlock();
+    if (!ctx) return;
+    const finish = () => {
+      if (musicBox.playing && !musicBox.started) musicBox.beginPlayback();
+      if (ctx.state === 'running') detachAudioWake();
+    };
+    if (ctx.state === 'running') finish();
+    else if (ctx.resume) ctx.resume().then(finish).catch(() => {});
+  }
+  wakeEvents.forEach(ev => window.addEventListener(ev, wakeAudio, true));
+  document.addEventListener?.('visibilitychange', () => {
+    if (!document.hidden && musicBox.ctx && musicBox.ctx.state !== 'running' && musicBox.ctx.resume) {
+      musicBox.ctx.resume().catch(() => {});
+    }
+  });
+
   bMusic.addEventListener('click', (e) => {
     e.stopPropagation();
+    if (musicBox.playing && !musicBox.isAudible()) {
+      musicBox.start();
+      syncMusicUI();
+      if (musicBox.ctx && musicBox.ctx.state === 'running') detachAudioWake();
+      showToast(musicBox.songs[musicBox.songIdx].toast);
+      return;
+    }
     const on = musicBox.toggle();
-    bMusic.classList.toggle('active', on);
-    songPill.classList.toggle('show', on);
-    showToast(on ? musicBox.songs[musicBox.songIdx].toast : '八音盒已暂停');
+    syncMusicUI();
+    if (musicBox.ctx && musicBox.ctx.state === 'running') detachAudioWake();
+    showToast(on ? musicBox.songs[musicBox.songIdx].toast : '背景音乐已暂停（互动音效保持开启）');
   });
-  songPill.addEventListener('click', (e) => { e.stopPropagation(); musicBox.next(); });
+  songPill.addEventListener('click', (e) => { e.stopPropagation(); musicBox.next(); syncMusicUI(); });
   document.getElementById('b-theme').addEventListener('click', (e) => { e.stopPropagation(); themeIdx = (themeIdx + 1) % THEMES.length; showToast(THEMES[themeIdx].label); });
   document.getElementById('b-shower').addEventListener('click', (e) => { e.stopPropagation(); triggerShower(); showToast('月光流星雨已降临'); });
   document.getElementById('b-clean').addEventListener('click', (e) => { e.stopPropagation(); document.body.classList.add('clean'); });
@@ -2422,7 +2487,9 @@
 
   /* 9. 启动主循环（帧级容错，绝不黑屏） */
   loadWishes(); syncWishUI(); resize(); refreshPublic();
-  showToast('轻点伙伴打招呼 · 点月亮看流星雨 · 滑动旋转圣诞树');
+  musicBox.start(); syncMusicUI();
+  if (musicBox.isAudible()) detachAudioWake();
+  showToast(musicBox.isAudible() ? '♪ 平安夜 · 轻点伙伴打招呼 · 点月亮看流星雨' : '轻点任意处响起八音盒 · 点伙伴打招呼 · 点月亮看流星雨');
   let lastT = performance.now();
   function loop(now) {
     requestAnimationFrame(loop);
