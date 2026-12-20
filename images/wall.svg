@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="136" height="26" role="img" aria-label="Cloudflare · D1">
+  <rect width="136" height="26" rx="7" fill="#172c49"/>
+  <path d="M100 0H129Q136 0 136 7V19Q136 26 129 26H100Z" fill="#9ee6cf"/>
+  <g font-family="Verdana, sans-serif" font-size="12" font-weight="600" text-anchor="middle">
+    <text x="50.0" y="17.5" fill="#f3f7ff">Cloudflare</text><text x="118.0" y="17.5" fill="#102139">D1</text>
+  </g>
+</svg>
