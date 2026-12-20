@@ -5,7 +5,7 @@
 <p align="center">
   <strong><a href="https://chenqsq.github.io/silent-night/">打开这张会下雪的明信片</a></strong>
   &nbsp; · &nbsp;
-  <a href="https://github.com/chenqsq/silent-night/raw/refs/heads/main/index.html">下载单文件离线版</a>
+  <a href="https://chenqsq.github.io/silent-night/download.html">下载离线版和分享海报</a>
 </p>
 
 > 今晚的第一颗流星，留给你许愿。轻点左上角的月亮，就能看见它。
@@ -36,7 +36,7 @@
 
 ## 把平安夜带走
 
-下载上面的离线版，保存为 `index.html`，用浏览器打开即可。角色原画、雪景动画和八音盒都装在这一个文件里，无需安装软件。若手机聊天软件只显示文件预览，请改用浏览器打开在线版。
+在[下载页](https://chenqsq.github.io/silent-night/download.html)保存 `星月平安夜.html`，用浏览器打开即可。角色原画、雪景动画和八音盒都装在这一个文件里，无需安装软件。若手机聊天软件只显示文件预览，请改用浏览器打开在线版。
 
 星愿保存在当前浏览器的本地存储中，网页不会把心愿上传到仓库。换设备、换网址或改用离线文件，看到的星愿可能不同。清除网站数据会移除已保存的星愿。
 
