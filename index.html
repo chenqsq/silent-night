@@ -2168,8 +2168,8 @@
   document.getElementById('b-restore').addEventListener('click', (e) => { e.stopPropagation(); document.body.classList.remove('clean'); });
 
   // 本机星愿簿和公开星愿墙分别存取，只有明确选择公开才上传新内容。
-  const apiRoot = 'https://silent-night-wishes.chenqsq.workers.dev';
-  const onlineSite = window.location?.origin === 'https://chenqsq.github.io' && apiRoot.startsWith('https://');
+  const apiRoot = 'https://chenqsq-silent-night.pages.dev';
+  const onlineSite = ['https://chenqsq.github.io','https://chenqsq-silent-night.pages.dev'].includes(window.location?.origin) && apiRoot.startsWith('https://');
   const publicTab = document.getElementById('w-public'), privateTab = document.getElementById('w-private');
   const note = document.getElementById('w-note'), statusLine = document.getElementById('w-status');
   const submit = document.getElementById('w-send'), pages = document.getElementById('w-pages');
@@ -2264,7 +2264,7 @@
     }
     publicTab.classList.toggle('selected',pub); privateTab.classList.toggle('selected',!pub);
     publicTab.setAttribute?.('aria-pressed',String(pub)); privateTab.setAttribute?.('aria-pressed',String(!pub));
-    if(onlineSite)note.textContent=pub?'所有访客可见，请勿填写隐私。星愿长期保存，用原浏览器可移除。移除后仅站主可查。':'仅保存在本机浏览器，不会上传。';
+    if(onlineSite)note.textContent=pub?'所有访客可见，请勿填写隐私。星愿长期保存，请用发布时的网址和浏览器移除。移除后仅站主可查。':'仅保存在本机浏览器，不会上传。';
     submit.textContent=pub?'✦ 公开放飞':'✦ 放飞至星海';
     statusLine.hidden=!pub; reload.hidden=!pub;
     if(sharing || turns.length){ revision++; fetching=false; }
