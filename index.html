@@ -702,7 +702,7 @@
   // 角色的坐标以两脚之间为原点，每个角色高 100 个绘图单位。
   const friends = ['boss','snow','dodo'].map((key,i)=>({
     key, i, face:[.565,.5,.46][i], button:document.getElementById('friend-'+key),
-    greet:-50, idle:-50
+    greet:-50, idle:-50, wake:0
   }));
   const dock = document.querySelector('.dock');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -730,7 +730,11 @@
     p.button.addEventListener('click',()=>{
       if(document.getElementById('w-overlay').classList.contains('open'))return;
       const t=nowSeconds();
-      if(t-p.greet>2.5) p.greet=t;
+      if(t-p.greet>2.5+p.wake) {
+        p.wake=(p.keyframe?.rest||0)*.72;
+        p.greet=t; p.event=null; p.story=null;
+        p.next=t+between(10,22);
+      }
       p.button.classList.add('greeting');
       clearTimeout(p.dismiss);
       p.dismiss=setTimeout(()=>p.button.classList.remove('greeting'),1850);
@@ -949,12 +953,12 @@
     else shape('M-31 -23 Q-42 -10 -28 -8 L-32 -9 Q-30 -2 -19 -3',F.pale);
     oval(3,sy*.52,17,-sy*.49,F.pale);
     for(const s of [-1,1])oval(s*(20+z*7)-2,-5.1,9,5.4,F.pale,F.ink,1.2);
-    forepaw(-1,a,F,d,sy+8);
+    forepaw(-1,a,F,d,sy+8-10*z);
 
     at(2,sy-2);scarf(a,F,d);ctx.restore();
     const hy=sy-27+z*13+4.8*a.bow+a.gy*2;
     at(3+a.lean,hy,a.tilt);catHead(a,F,d);ctx.restore();
-    forepaw(1,a,F,d,sy+8);
+    forepaw(1,a,F,d,sy+8-10*z);
   }
   function knittedHat(a,ink){
     at(0,-12);
@@ -993,7 +997,7 @@
     const body=ramp(-33,-18,22,-38,ice,'#f9efe2','#fff7dd');
     const sy=-42-a.breath+1.8*a.bow;
     const hold=a.hold, pack=a.gift, rx=a.presentX,ry=a.presentY;
-    if(pack&&a.back)parcel(rx,ry,a.swing,K);
+    
     shape('M-34 -11 C-42 -34 -23 -55 0 -54 C22 -54 44 -31 33 -10 C28 5 -28 5 -34 -11Z',body,K,1.9);
     shape('M-34 -24 Q-26 -2 19 -5 Q4 1 -20 -3 Q-34 -4 -34 -24Z',P.shade+'86');
     oval(1,-14,3.15,3.15,K);oval(2,-15,1,1,'#e3e6ec');
@@ -1014,7 +1018,10 @@
     shape('M-30 -4 Q-16 2 0 1 Q22 0 29 -5 Q36 2 29 9 Q2 20 -29 10 Q-36 6 -30 -4Z',ramp(-31,6,24,0,'#c68951','#f4c67d','#fff0bd'),K,1.65);
     for(let i=-4;i<=4;i++)stroke(i*6,4-i*i*.26,i*6-1.55,10-i*i*.17,'#fff2cbae',2.2);
     smallStar(13,7,6,'#ffbb40','#995426');ctx.restore();
-    if(pack&&!a.back)parcel(rx,ry,a.swing,K);
+    if(pack>.001){
+      ctx.save();ctx.beginPath();ctx.rect(-28,-52,56,52);ctx.clip();
+      ctx.globalAlpha=pack;parcel(rx,ry,a.swing,K);ctx.restore();
+    }
     if(a.ball>.01){
       oval(0,-22+2*a.rub,10*a.ball,10*a.ball,ramp(-6,-15,3,-25,ice,'#fffbe6'),K,1.26);
       oval(3,-24,3*a.ball,3*a.ball,'#ffffff');
@@ -1022,7 +1029,7 @@
     for(const s of [-1,1]){
       const hand=s===-1?a.hand:0;
       const x=mix((38+4*hand)*s,pack?rx+s*15:s*(12+a.rub*1.4),hold);
-      const y=mix(-30-a.breath-13*hand-2*s*a.tilt,pack?ry+4:-21-2*a.rub*s,hold);
+      const y=mix(-30-a.breath-13*hand-2*s*a.tilt,pack?Math.min(-6,ry+4):-21-2*a.rub*s,hold);
       const d='M'+(s*28)+' -29 Q'+(s*(38-9*hold))+' '+(-18-11*hand)+' '+x+' '+y;
       curve(d,null,K,5.25);curve(d,null,'#91624b',2.5);
       mitten(x,y,s,s*(.55+.22*hand-1.26*hold),K);
@@ -1030,19 +1037,211 @@
   }
 
 
-  function pose(p,t) {
-    const a={gx:0,gy:0,close:0,smile:0,ear:0,flick:0,lean:0,tilt:0,bow:0,breath:0,rest:0,tail:0,
-      mouth:0,tongue:0,px:32,py:-40,paw:0,wave:0,sway:0,swing:0,hold:0,hand:0,rub:0,ball:0,gift:0,presentX:0,presentY:-20};
-    const tap=t-p.greet;
-    a.smile=a.close=span(tap,.2,.5,1.45,1.86);
-    if(p.i===0)a.paw=a.smile;
-    if(p.i===1)a.gift=a.hold=a.smile;
+  // 按秒推进四条独立的动作时间线。切换动作时从上一帧的真实姿势起步。
+  const between=(lo,hi)=>mix(lo,hi,Math.random());
+  const startClock=nowSeconds();
+  const sleepy=()=>between(8,15);
+  const acts=[['wash','catch'],['roll','catch'],['yawn','nap']];
+  const tales=[['catch','watchLeft','quiet'],['quiet','roll','curious'],['watchRight','quiet','nap']];
+  let nextStory=startClock+between(20,40),tale=-1,storyEnd=0;
+  for(const p of friends){
+    const i=p.i;
+    Object.assign(p,{blink:startClock+between(1,4)+i,double:false,small:startClock+between(.4,3)+i,
+      next:startClock+between(10,14)+i*3, phase:i*2.21, period:[3.24,3.84,4.76][i],
+      keyframe:null, event:null,prevAct:1,mode:'rest',lastTime:-1});
+  }
+  function schedule(t) {
+    if(reducedMotion.matches)return;
+    if(t>=nextStory && t-skyStart>3.55 && friends.every(p=>t-p.greet>2.8)){
+      tale=(tale+1+Math.floor(Math.random()*2))%3;
+      const dur=tale===2?sleepy():4.55;
+      storyEnd=t+dur+.5;
+      friends.forEach((p,i)=>{
+        p.story={kind:tales[tale][i],at:t+(tale===2?[.82,.53,0]:tale===1?[0,0,.68]:[0,.42,0])[i],dur};
+        p.event=null;p.next=t+between(12,22);
+      });
+      nextStory=t+between(20,40);
+    }
+    for(const p of friends){
+      if(t>p.blink+.91){p.blink=t+between(3,8);p.double=p.i===0&&Math.random()<.31;}
+      if(t>p.small+2.3){p.small=t+between(4,9);p.dir=Math.random()<.5?1:-1;}
+      if(t>=p.next&&t>storyEnd&&t-skyStart>3.5&&t-p.greet>2.7){
+        p.idle=t;
+        p.prevAct=1-p.prevAct;
+        const kind=acts[p.i][p.prevAct];
+        p.event={kind,at:t,dur:kind==='nap'?sleepy():kind==='yawn'?3.6:4.4};
+        p.next=t+between(10,22);
+      }
+    }
+  }
+  function guided(a,p,kind,u,d) {
+    const fade=span(u,0,.58,d-.72,d), cyc=u*tau, snow=p.i===1;
+    if(kind==='quiet'){a.gx*=.14;a.tilt*=.2;return;}
+    if(kind==='watchLeft'||kind==='watchRight'||kind==='curious'){
+      const s=kind==='watchLeft'?-1:1;
+      a.gx=fade*s;a.gy=fade*(kind==='curious'?.96:.1);a.lean=fade*s*3.3;
+      a.tilt=fade*s*(kind==='curious'?.19:-.13);
+      a.bow=kind==='curious'?fade*.9:0;
+      a.ear=-fade*.1;
+    }
+    if(kind==='wash'){
+      const rub=span(u,.55,.93,d-1,d-.65),wave=Math.sin(cyc*1.17);
+      a.paw=span(u,.15,.83,d-.78,d);a.tilt=fade*.155;
+      a.px=13+6*wave*wave;a.py=-43-10*wave* rub;
+      a.gx=fade*.74;a.gy=fade;a.bow=fade*(1+.42*wave);
+      a.close=Math.max(a.close,span(u,.64,.86,d-.76,d-.45));
+      a.smile=.64*fade;a.tongue=rub*step(wave,-.2,.74);
+    }
+    if(kind==='catch'){
+      const drop=step(u,.05,2.43), lift=span(u,1.15,2.27,3.1,d);
+      a.flake=span(u,.05,.46,2.43,2.92);
+      a.fx=(snow?-1:1)*(42+Math.sin(3*cyc/5)*12*(1-drop));
+      a.fy=mix(-136,snow?-51:-59,drop);
+      a.tilt=fade*(snow?-.15:.11);
+      a.gx=fade*(snow?-.93:.94);a.gy=fade*mix(-1,.38,drop);
+      a.lean=fade*(snow?-2:2);
+      a.paw=lift;a.px=42;a.py=-50+span(u,2.4,2.6,2.67,3.22)*3;
+      a.hand=lift; a.smile=span(u,2.51,2.87,3.5,d);
+      a.close=Math.max(a.close,a.smile);
+    }
+    if(kind==='roll'){
+      a.hold=span(u,0,.86,d-.84,d);
+      a.ball=span(u,.6,2.24,d-1.13,d-.47);
+      a.rub=Math.sin(cyc*1.42)*a.hold;a.bow=fade*(.63+.16*a.rub);
+      a.gy=fade;a.tilt=fade*a.rub*.072;
+      a.smile=span(u,2.45,2.74,d-1,d-.8);
+      a.close=Math.max(a.close,a.smile);
+    }
+    if(kind==='yawn'||kind==='nap'){
+      const nap=kind==='nap', yawn=span(u,.35,1.14,1.62,2.21);
+      a.rest=nap?span(u,1.72,3,d-1.25,d-.16):0;
+      a.close=Math.max(a.close,span(u,.17,.9,nap?d-.77:2.1,nap?d-.09:2.91));
+      a.gy=.24*fade-.82*yawn;a.tilt=fade*.085;
+      a.mouth=yawn;a.bow=-.78*yawn+.34*a.rest;
+      a.ear=.14*fade;a.tail=.32*a.rest+.09*Math.cos(cyc/3);
+      a.lean=fade*1.5;
+    }
+  }
+  function hello(a,p,u){
+    const v=span(u,0,.42,1.92,2.5);
+    a.gx=0;a.gy=0;a.lean=0;
+    a.ear=-.14*span(u,0,.22,1.53,2.4);
+    a.tilt=(p.i===0?-.122:.125)*v;
+    a.smile=span(u,.27,.69,1.93,2.32);
+    a.close=a.smile;
+    a.bow=.55*span(u,0,.24,.25,.52);
+    if(p.i===0){
+      a.paw=span(u,.16,.72,1.82,2.4);
+      const wave=clamp01((u-.67)/1.2);
+      a.wave=Math.sin(wave*2*tau)*Math.sin(Math.PI*wave)**.5;
+      a.px=36+a.wave*5; a.py=-45-2*Math.cos(Math.PI*wave*4);
+      a.tail=-.54*v;
+    }else if(p.i===1){
+      // 盒子从雪沿后方被捧起，始终保持大小，收回时手套跟随盒沿。
+      a.gift=span(u,.19,.42,2.21,2.5);
+      a.hold=span(u,.04,.52,2.12,2.5);
+      a.presentY=24-44*span(u,.34,.98,1.74,2.34)-2*span(u,.83,.99,1.02,1.21);
+      a.bow=span(u,.02,.39,.52,.95)+.82*span(u,1.8,2.16,2.26,2.5);
+      a.gy=a.bow; a.tilt=.1*v-.18*a.bow;
+      a.smile=a.close=span(u,.59,.89,1.78,2.16);
+    }else{
+      a.tilt=span(u,.1,.83,1.81,2.44)*.169;
+      a.tongue=.89*a.smile;
+      a.tail=.89*v*Math.sin(5.47*u);
+      a.mouth=.58*a.smile;
+    }
+  }
+  function pose(p,t){
+    const still=reducedMotion.matches, tick=t*tau/p.period+p.phase;
+    const breath=still?0:Math.sin(tick);
+    const a={gx:0,gy:0,close:0,smile:0,ear:0,flick:0,lean:0,tilt:0,bow:0,breath,rest:0,tail:0,
+      mouth:0,tongue:0,px:34,py:-41,paw:0,wave:0,sway:0,swing:0,hold:0,hand:0,rub:0,ball:0,
+      gift:0,presentX:0,presentY:24,fx:0,fy:0,flake:0};
+    const tap=t-p.greet,sky=t-skyStart-[0,.155,.33][p.i],u=t-p.small;
+    const response=tap>=0 && tap<2.5+p.wake;
+    let mode='rest';
+    if(!still){
+      const len=[.24,.35,.58][p.i];
+      const blink=s=>span(s,0,len*.32,len*.51,len);
+      a.close=Math.max(blink(t-p.blink),p.double?blink(t-p.blink-.39):0);
+      a.tail=.19*Math.sin(tick*.84)+span(u,0,.6,1,2.14)*.47*Math.sin(u*4.5);
+      a.flick=span(u,0,.09,.12,.33)*.27+span(u,.36,.45,.48,.68)*.16;
+      const glance=span(u,.19,.63,1.45,2.21);
+      a.gx=glance*(p.dir||1)*.76; a.gy=p.i===2?-glance*.94:-.14*glance;
+      a.tilt=(p.i===1?.051:.018)*Math.sin(tick*.81)+a.gx*.105;
+    }
+    let act;
+    if(response){
+      mode='tap'+p.greet; hello(a,p,Math.max(0,tap-p.wake));
+      if(still){a.tail=0;a.wave=0;a.tilt*=.32;a.bow*=.16;a.ear=0;}
+    }else if(!still&&sky>=0&&sky<3.12){
+      mode='shower'+skyStart;
+      const v=span(sky,0,.66,2.34,3.12);
+      a.gy=-v;a.gx=v*(p.i===1?-.32:.54);
+      a.bow=-.94*v;a.tilt=-.095*v;a.close=0;a.ear=-v*.115;
+    }else if(!still){
+      act=[p.story,p.event].find(q=>q&&t>=q.at&&t<q.at+q.dur);
+      if(act){mode=act.kind+act.at;guided(a,p,act.kind,t-act.at,act.dur);}
+    }
+    if(p.mode!==mode){
+      p.from=p.keyframe;p.since=t;
+      p.transition=mode.startsWith('tap')?(p.wake||.21):mode==='rest'?.32:.24;
+      p.mode=mode;
+    }
+    if(p.from){
+      const blend=step(t-p.since,0,p.transition);
+      for(const k in a)if(k!=='swing'&&k!=='sway')a[k]=mix(p.from[k],a[k],blend);
+      if(blend>=1)p.from=null;
+    }
+    // 配饰略迟于身体停下。用实际经过的秒数保持不同刷新率下的手感。
+    const dt=clamp01(t-p.lastTime);
+    if(!still){
+      const trail=.06*Math.sin(tick-.55)+a.tilt+.16*a.paw*a.wave-.13*a.bow;
+      a.swing=mix(p.keyframe?.swing||0,trail*1.5,1-Math.exp(-dt*9));
+      a.sway=mix(p.keyframe?.sway||0,-trail,1-Math.exp(-dt*6));
+    }
+    p.lastTime=t;p.keyframe=a;
     return a;
   }
-  function effects() {}
+  function effects(p,a,t,th){
+    const h=p.h,side=p.i===2?-1:1;
+    if(a.flake>.002){
+      at(p.x+side*a.fx*h/100,p.y+a.fy*h/100,t*2);
+      ctx.globalAlpha=a.flake;
+      for(let j=0;j<6;j++){
+        stroke(0,0,h*.064,0,'#fff8e8',1.55);
+        stroke(.034*h,0,.049*h,.018*h,'#fff8e8',1.22);
+        ctx.rotate(tau/6);
+      }
+      ctx.restore();
+    }
+    const u=t-p.greet-p.wake, hearts=p.i===2, start=p.i===1?.68:.46;
+    if(u<start||u>2.56)return;
+    const count=reducedMotion.matches?2:hearts?5:7;
+    for(let j=0;j<count;j++){
+      const f=(u-start-j*.126)/1.036;
+      if(f<0||f>1)continue;
+      const l=reducedMotion.matches?.56:f, dir=j%2?-1:1;
+      const x=p.x+h*dir*(.40+l*.102+.061*Math.cos(l*4+j*3));
+      const y=p.y-h*(.46+.73*l+.08*(j%3));
+      const k=Math.sin(f*Math.PI);
+      at(x,y,.29*dir*Math.cos(f*3+j));
+      ctx.globalAlpha=k;
+      const r=h*(hearts?.084:.069)*(.37+.63*k);
+      wash(ctx,0,0,r*2.18,r*2.18,hearts?'#f06694':'#ffc959',.53);
+      if(hearts){
+        ctx.scale(r,r);
+        shape('M0 .9 C-1.87 -.19 -.7 -1.45 0 -.56 C.88 -1.48 1.7 -.16 0 .9Z','#ff8292','#9e4467',.117);
+        oval(-.44,-.34,.14,.19,'#fff1e5');
+      }else if(j%2)smallStar(0,0,r,'#ffe48c','#cd7e43');
+      else glint(0,0,r,'#fff7bb');
+      ctx.restore();
+    }
+  }
 
 
   function drawFriends(time,th){
+    schedule(time);
     const P=paints[themeIdx];
     // 树底的一片灯光覆盖整片坐席，爪印投影由雪层压住。
     const m=friends[1];
