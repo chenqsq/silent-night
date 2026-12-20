@@ -217,6 +217,43 @@
       flex-direction: column; gap: 4px; padding: 5px; }
     .dock-btn { width: min(10.3dvh, 41px); height: min(10.3dvh, 41px); }
   }
+  .overlay:not(.open) { visibility: hidden; }
+  .overlay [hidden] { display:none !important; }
+  .card { max-width:398px; max-height: min(94dvh,calc(100dvh - 38px)); overscroll-behavior:contain; touch-action:pan-y; }
+  .card button { font-family:inherit; }
+  .card button:disabled { opacity:.45; cursor:default; }
+  .wish-tabs { display:flex; margin:14px 0 8px; padding:3px; background:#050e238c; border:1px solid #bcd7ff25; border-radius:14px; }
+  .wish-tabs button { flex:1; background:transparent; border:1px solid transparent; color:#ccdefc; font-size:13px; line-height:32px; border-radius:11px; cursor:pointer; }
+  .wish-tabs .selected { color:#ffe2a1; background:linear-gradient(110deg,#ffdf9c22,#ffeacf12); border-color:#ffdb954a; }
+  #w-note { color:#ccd9ee; font-size:12px; line-height:1.55; text-align:left; padding:0 3px; }
+  .inp-wrap { margin-top:10px; }
+  .book-list { touch-action:pan-y; max-height:clamp(130px,24dvh,258px); gap:6px; }
+  .witem { flex-shrink:0; padding:7px 10px; }
+  .wtxt { white-space:normal; overflow-wrap:anywhere; line-height:1.55; font-size:13px; }
+  .wtxt small { display:block; font-size:10px; color:#afc0dd; margin-top:2px; }
+  .wdel { color:#d6dfef; font-size:12px; padding:7px; }
+  .wall-line,#w-pages { display:flex; justify-content:space-between; align-items:center; gap:6px; }
+  .wall-line { flex-wrap:wrap; }
+  #w-status { color:#c0d3ed; font-size:11px; margin-left:auto; }
+  .wall-line button,#w-pages button { border:none; background:#b8d6ff12; color:#ffe5b3; font-size:12px; padding:7px 10px; border-radius:9px; cursor:pointer; }
+  #w-pages { margin-top:8px; }
+  #w-pages button { flex:1; }
+  .empty { color:#bfcee7; font-size:12px; padding:12px 0; text-align:center; }
+  @media(max-width:780px) { .inp {font-size:16px;} }
+  @media(max-height:665px) {
+    .overlay { padding:8px; }
+    .card { padding:12px; max-height:94dvh; }
+    #w-chips .chip:nth-child(n+3) {display:none;}
+    .wish-tabs { margin-top:8px; }
+  }
+  @media(max-height:475px) and (min-width:620px) {
+    .card { max-width:780px; display:grid; grid-template-columns:1fr 1fr; gap:0 18px; }
+    .card > * { grid-column:1; }
+    .card > .book { grid-column:2; grid-row:1 / span 10; padding-top:0; margin:0; border:0; }
+    .book-list { max-height:calc(94dvh - 112px); }
+    #w-chips, .inp-wrap + .sec-lbl { display:none; }
+    .card .sec-lbl,.acts,.inp-wrap { margin-top:6px; }
+  }
 </style>
 </head>
 <body>
@@ -259,12 +296,16 @@
   </svg>
 </button>
 
-<div id="w-overlay" class="overlay" role="dialog" aria-modal="true">
+<div id="w-overlay" class="overlay" role="dialog" aria-label="放飞圣诞星愿" aria-modal="true">
   <div class="card">
     <h2>✦ 放飞圣诞星愿</h2>
-    <p class="card-sub">星愿将绕树扶摇升空，化作夜空长明之星</p>
+    <div class="wish-tabs" role="group" aria-label="选择谁可以看到这颗星愿">
+      <button type="button" id="w-private" class="selected" aria-pressed="true">仅自己</button>
+      <button type="button" id="w-public" aria-pressed="false">公开星空</button>
+    </div>
+    <p id="w-note">仅保存在本机浏览器，不会上传。</p>
     <div class="inp-wrap">
-      <input id="w-inp" class="inp" type="text" maxlength="28" placeholder="写下此刻最温柔的心愿..." autocomplete="off" />
+      <input id="w-inp" aria-label="星愿内容" aria-describedby="w-note" class="inp" type="text" maxlength="28" placeholder="写下此刻最温柔的心愿..." autocomplete="off" />
       <span id="w-cnt" class="cnt">0/28</span>
     </div>
     <div class="sec-lbl">灵感星愿签</div>
@@ -288,8 +329,16 @@
       <button id="w-send" class="btn btn-s" type="button">✦ 放飞至星海</button>
     </div>
     <div id="w-book" class="book">
-      <div class="sec-lbl" id="w-book-t" style="margin-top:0">星愿簿 · 0 颗长明</div>
+      <div class="wall-line">
+        <div class="sec-lbl" id="w-book-t" style="margin-top:0">本机星愿簿</div>
+        <span id="w-status" role="status" hidden></span>
+        <button type="button" id="w-reload" hidden>刷新</button>
+      </div>
       <div id="w-book-l" class="book-list"></div>
+      <div id="w-pages" hidden>
+        <button type="button" id="w-prev">上一页</button>
+        <button type="button" id="w-more">更早的星愿</button>
+      </div>
     </div>
   </div>
 </div>
@@ -1747,31 +1796,36 @@
   }
 
   function loadWishes() {
-    try { const a = JSON.parse(safeStorage.get(WISH_KEY, '[]')); wishStars = Array.isArray(a) ? a.slice(-MAX_WISH).filter(s => s && s.text) : []; }
+    try { const a = JSON.parse(safeStorage.get(WISH_KEY, '[]')); wishStars = Array.isArray(a) ? a.filter(s => s && typeof s.text==="string" && s.text && Object.prototype.hasOwnProperty.call(WCOLS,s.c) && Number.isFinite(s.nx) && Number.isFinite(s.ny)) : []; }
     catch (_) { wishStars = []; }
   }
-  const saveWishes = () => safeStorage.set(WISH_KEY, JSON.stringify(wishStars.slice(-MAX_WISH)));
+  const saveWishes = () => safeStorage.set(WISH_KEY, JSON.stringify(wishStars));
   const fmtTime = (ts) => { const d = new Date(ts); return `${String(d.getMonth() + 1).padStart(2, '0')}月${String(d.getDate()).padStart(2, '0')}日 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} 点亮`; };
 
+  // 夜空只点亮最近的星愿，完整记录始终可以在列表中回看。
+  function skyWishes() {
+    return wishStars.slice(-MAX_WISH).concat(publicStars.filter(s=>!flights.some(f=>f.published?.id===s.id)));
+  }
   function pickSlot() {
+    const taken=skyWishes().concat(flights.map(f=>f.slot));
     let best = { nx: 0.5, ny: 0.22 }, scBest = -1;
     for (let i = 0; i < 36; i++) {
       const nx = 0.1 + Math.random() * 0.8, ny = 0.1 + Math.random() * 0.34, px = nx * W, py = ny * H;
       if (Math.hypot(px - L.moonX, py - L.moonY) < L.moonR * 2.6) continue;
       if (nx > 0.66 && ny < 0.18) continue;
       let md = 9999;
-      wishStars.forEach(s => { md = Math.min(md, Math.hypot(px - s.nx * W, py - s.ny * H)); });
+      taken.forEach(s => { md = Math.min(md, Math.hypot(px - s.nx * W, py - s.ny * H)); });
       const sc = Math.min(md, 140) + Math.random() * 16;
       if (sc > scBest) { scBest = sc; best = { nx, ny }; }
     }
     return best;
   }
 
-  function launchWish(text, ck) {
-    const slot = pickSlot(), sx = L.treeX, sy = L.treeY - 5, ex = slot.nx * W, ey = slot.ny * H;
+  function launchWish(text, ck, published=null) {
+    const slot = published || pickSlot(), sx = L.treeX, sy = L.treeY - 5, ex = slot.nx * W, ey = slot.ny * H;
     const side = ex >= sx ? -1 : 1;
     flights.push({
-      text, ck: WCOLS[ck] ? ck : 'gold', slot, sx, sy, ex, ey,
+      published, text, ck: WCOLS[ck] ? ck : 'gold', slot, sx, sy, ex, ey,
       c1x: sx + side * Math.min(W * 0.32, L.treeR * 1.6), c1y: sy - L.treeH * 0.38,
       c2x: ex - side * Math.min(W * 0.22, L.treeR * 1.1), c2y: ey + L.treeH * 0.28,
       t: 0, gDur: 0.52, aDur: 1.35, trail: [], sfx: false, res: false, acc: 0,
@@ -1930,7 +1984,7 @@
     // 7) 专属圣诞星愿座与三段式放飞演出
     if (wishStars.length >= 2) {
       ctx.save(); ctx.globalCompositeOperation = 'screen';
-      for (let i = 0; i < wishStars.length - 1; i++) {
+      for (let i = Math.max(0,wishStars.length-MAX_WISH); i < wishStars.length - 1; i++) {
         const a = wishStars[i], b = wishStars[i + 1], ax = a.nx * W, ay = a.ny * H, bx = b.nx * W, by = b.ny * H;
         const pA = WCOLS[a.c] || WCOLS.gold, pB = WCOLS[b.c] || WCOLS.gold;
         const lg = ctx.createLinearGradient(ax, ay, bx, by);
@@ -1940,9 +1994,13 @@
       ctx.restore();
     }
     ctx.save(); ctx.globalCompositeOperation = 'screen';
-    wishStars.forEach((s, i) => {
+    skyWishes().forEach((s, i) => {
       const sx = s.nx * W, sy = s.ny * H, pal = WCOLS[s.c] || WCOLS.gold, sp = wishGlow[s.c] || gGold;
       const p = 0.86 + 0.16 * Math.sin(time * 2.1 + i * 1.3), r = safeR(17 * p);
+      if(s.ref){
+        ctx.lineWidth=.85;ctx.strokeStyle=rgba(pal.c,.52*p);
+        ctx.beginPath();ctx.arc(sx,sy,11*p,0,Math.PI*2);ctx.stroke();
+      }
       ctx.globalAlpha = 0.72 * p; ctx.drawImage(sp, sx - r, sy - r, r * 2, r * 2);
       ctx.globalAlpha = 0.96; drawStar4(ctx, sx, sy, 10 * p, 1.5 * p, '#ffffff');
       ctx.save(); ctx.translate(sx, sy); ctx.rotate(Math.PI / 4); drawStar4(ctx, 0, 0, 5 * p, 1 * p, rgba(pal.c, 0.9)); ctx.restore();
@@ -1981,13 +2039,14 @@
         }
         ctx.drawImage(sp, cx - 18, cy - 18, 36, 36); drawStar4(ctx, cx, cy, 13, 2, '#ffffff'); ctx.restore();
       } else {
-        wishStars.push({ id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, text: f.text, c: f.ck, nx: f.slot.nx, ny: f.slot.ny, ts: Date.now() });
-        if (wishStars.length > MAX_WISH) wishStars.shift();
-        saveWishes(); syncWishUI();
+        if (!f.published) {
+          wishStars.push({ id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, text: f.text, c: f.ck, nx: f.slot.nx, ny: f.slot.ny, ts: Date.now() });
+          saveWishes();syncWishUI();
+        } else refreshPublic();
         starRings.push({ x: f.ex, y: f.ey, c: f.ck, life: 0, max: 1.4, maxR: 50 });
         spawnBurst(f.ex, f.ey, 28, 125, f.ck);
         musicBox.fx(['C5','G5','C6','E6'], 0.04, 0.072, 2.1);
-        showToast('✦ 星愿已点亮，轻点夜空星星可重温');
+        showToast(f.published?'✦ 星愿已公开，朋友也能看见了':'✦ 私人星愿已点亮，轻点星星可重温');
         flights.splice(i, 1);
       }
     }
@@ -2027,7 +2086,7 @@
   });
 
   function showPop(s) {
-    popT.textContent = `✦ ${s.text}`; popM.textContent = fmtTime(s.ts);
+    popT.textContent = `✦ ${s.text}`; popM.textContent = (s.ref?'公开星空 · ':'仅自己 · ')+fmtTime(s.ts);
     const sx = Math.max(110, Math.min(W - 110, s.nx * W)), sy = Math.max(76, s.ny * H + 20);
     popEl.style.left = `${sx}px`; popEl.style.top = `${sy}px`;
     popEl.classList.add('show');
@@ -2037,7 +2096,14 @@
   }
 
   const nearTree = (x, y) => Math.abs(x - L.treeX) < L.treeR * 1.15 && y > L.treeY - L.treeH && y < L.treeY + 24;
-  const hitWish = (x, y) => wishStars.find(s => Math.hypot(x - s.nx * W, y - s.ny * H) < 26) || null;
+  function hitWish(x,y) {
+    let best=null, min=26;
+    for(const s of skyWishes()) {
+      const distance=Math.hypot(x-s.nx*W,y-s.ny*H);
+      if(distance<min){min=distance;best=s;}
+    }
+    return best;
+  }
 
   canvas.addEventListener('pointerdown', (e) => {
     if (e.target !== canvas || S.down) return;
@@ -2101,45 +2167,261 @@
   document.getElementById('b-clean').addEventListener('click', (e) => { e.stopPropagation(); document.body.classList.add('clean'); });
   document.getElementById('b-restore').addEventListener('click', (e) => { e.stopPropagation(); document.body.classList.remove('clean'); });
 
-  function syncWishUI() {
-    wBadge.textContent = wishStars.length || ''; wBadge.classList.toggle('show', wishStars.length > 0);
-    wBook.classList.toggle('has', wishStars.length > 0); wBookT.textContent = `星愿簿 · ${wishStars.length} 颗长明`;
-    wBookL.innerHTML = '';
-    wishStars.slice().reverse().forEach(s => {
-      const row = document.createElement('div'); row.className = 'witem';
-      const mb = document.createElement('button'); mb.className = 'wmain'; mb.type = 'button';
-      const pal = WCOLS[s.c] || WCOLS.gold;
-      mb.innerHTML = `<span class="dot" style="background:${pal.hex};box-shadow:0 0 6px ${pal.hex}"></span><span class="wtxt"></span>`;
-      mb.querySelector('.wtxt').textContent = s.text;
-      mb.onclick = (e) => { e.stopPropagation(); wOv.classList.remove('open'); showPop(s); };
-      const db = document.createElement('button'); db.className = 'wdel'; db.type = 'button'; db.textContent = '移除';
-      db.onclick = (e) => {
-        e.stopPropagation();
-        if (!db.classList.contains('ok')) { db.classList.add('ok'); db.textContent = '确认?'; return; }
-        wishStars = wishStars.filter(x => x.id !== s.id); saveWishes(); syncWishUI(); popEl.classList.remove('show');
-      };
-      row.append(mb, db); wBookL.appendChild(row);
-    });
+  // 本机星愿簿和公开星愿墙分别存取，只有明确选择公开才上传新内容。
+  const apiRoot = 'https://silent-night-wishes.chenqsq.workers.dev';
+  const onlineSite = window.location?.origin === 'https://chenqsq.github.io' && apiRoot.startsWith('https://');
+  const publicTab = document.getElementById('w-public'), privateTab = document.getElementById('w-private');
+  const note = document.getElementById('w-note'), statusLine = document.getElementById('w-status');
+  const submit = document.getElementById('w-send'), pages = document.getElementById('w-pages');
+  const back = document.getElementById('w-prev'), more = document.getElementById('w-more');
+  const reload = document.getElementById('w-reload');
+  const authorKey = 'silent_night_owner_v1';
+  let sharing = false, busy = false, pending = null, publicStars = [], older = [], turns = [];
+  let missed=0;
+  let nextCursor = null, latestCursor = null, fetching = false, revision = 0, loaded = false;
+  const drafts = ['', ''];
+  const randomHex = n => Array.from(window.crypto.getRandomValues(new Uint8Array(n)),x=>x.toString(16).padStart(2,'0')).join('');
+  function author() {
+    const old = safeStorage.get(authorKey);
+    const key = /^[a-f0-9]{64}$/.test(old) ? old : randomHex(32);
+    try {
+      window.localStorage.setItem(authorKey,key);
+      if (window.localStorage.getItem(authorKey)===key) return key;
+    } catch {}
+    throw new Error('请允许浏览器保存删除凭证，再公开星愿。');
+  }
+  function remember(ref,val) {
+    const k='wish_mine_'+ref;
+    if(val==='yes'){
+      try{
+        window.localStorage.setItem(k,val);
+        if(window.localStorage.getItem(k)===val)return;
+      }catch{}
+      throw new Error('请允许浏览器保存删除凭证，再公开星愿。');
+    }
+    try{window.localStorage.removeItem(k);}catch{}
+  }
+  function mine(s) { return safeStorage.get('wish_mine_'+s.ref)==='yes' && !!safeStorage.get(authorKey); }
+  function validPublic(s) {
+    return s && Number.isSafeInteger(s.id) && /^[a-f0-9]{32}$/.test(s.ref) &&
+      typeof s.text==='string' && s.text.length<=28 && Object.prototype.hasOwnProperty.call(WCOLS,s.c) &&
+      Number.isFinite(s.nx) && s.nx>=.08 && s.nx<=.92 && Number.isFinite(s.ny) && s.ny>=.08 && s.ny<=.48 && Number.isFinite(s.ts);
+  }
+  async function remote(path,method='GET',key,body) {
+    const abort = new AbortController(), timeout = setTimeout(()=>abort.abort(),10000);
+    const headers = {};
+    if (key) headers.Authorization='Bearer '+key;
+    if (body) headers['Content-Type']='application/json';
+    try {
+      const r=await fetch(apiRoot+path,{method,headers,body:body?JSON.stringify(body):undefined,
+        signal:abort.signal,redirect:'error',cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
+      if (!r.ok) {
+        if (r.status===429) throw new Error('稍等片刻再试，别让星愿挤在一起。');
+        if (r.status===403) throw new Error('请用发布时的浏览器管理这颗星愿。');
+        if (r.status===400) throw new Error('请检查星愿内容，最多 28 个字。');
+        throw new Error('星愿服务暂时不可用，请稍后重试。');
+      }
+      return await r.json();
+    } catch(e) {
+      if (e.name==='AbortError'||e.name==='TypeError') throw new Error('暂时连不上星愿墙，请稍后重试。');
+      throw e;
+    } finally { clearTimeout(timeout); }
+  }
+  function status(text) { statusLine.textContent=text; }
+  async function refreshPublic(target=turns,manual=false) {
+    if (!onlineSite || busy || (fetching && !manual)) return;
+    const seq=++revision;
+    fetching=true;
+    if(manual) status('正在同步公开星愿…');
+    try {
+      const cursor=target[target.length-1];
+      const [fresh,page]=await Promise.all([remote('/wishes'),cursor?remote('/wishes?before='+cursor):null]);
+      if (seq!==revision) return;
+      if (!Array.isArray(fresh.items)||(page&&!Array.isArray(page.items))) throw new Error();
+      const newest=fresh.items.filter(validPublic), prior=page?page.items.filter(validPublic):[];
+      const changed=JSON.stringify([publicStars,older])!==JSON.stringify([newest,prior]);
+      const incoming=loaded && newest[0] && (!publicStars.length || newest[0].id>publicStars[0].id);
+      publicStars=newest; older=prior; loaded=true; turns=target; missed=0;
+      latestCursor=fresh.next; nextCursor=(page||fresh).next;
+      if (incoming && !document.body.classList.contains('clean')) {
+        const s=newest[0];
+        starRings.push({x:s.nx*W,y:s.ny*H,c:s.c,life:0,max:1.4,maxR:42});
+        if(!wOv.classList.contains('open')) showToast('✦ 新的公开星愿亮起来了');
+      }
+      status('已同步 · '+new Date().toTimeString().slice(0,5));
+      if(changed || manual) syncWishUI();
+      if(manual) wBookL.scrollTop=0;
+    } catch {
+      if(seq===revision){ missed++; status(loaded?'同步暂停，显示上次结果':'星愿墙连接失败，可点刷新重试'); }
+    } finally { if(seq===revision) fetching=false; }
+  }
+  function selectPage(pub) {
+    if (busy) return;
+    if (pub && !onlineSite) { showToast('离线版只保存在本机，请打开在线版参与公开星空'); return; }
+    if (sharing!==pub) {
+      drafts[+sharing]=wInp.value;
+      sharing=pub; wInp.value=drafts[+sharing]; wCnt.textContent=wInp.value.length+'/28';
+    }
+    publicTab.classList.toggle('selected',pub); privateTab.classList.toggle('selected',!pub);
+    publicTab.setAttribute?.('aria-pressed',String(pub)); privateTab.setAttribute?.('aria-pressed',String(!pub));
+    if(onlineSite)note.textContent=pub?'所有访客可见，请勿填写隐私。星愿长期保存，用原浏览器可移除。移除后仅站主可查。':'仅保存在本机浏览器，不会上传。';
+    submit.textContent=pub?'✦ 公开放飞':'✦ 放飞至星海';
+    statusLine.hidden=!pub; reload.hidden=!pub;
+    if(sharing || turns.length){ revision++; fetching=false; }
+    turns=[]; older=[]; nextCursor=latestCursor;wBookL.scrollTop=0;
+    syncWishUI();
+    if(pub) refreshPublic([],true);
+  }
+  function lockWall(value) {
+    busy=value; submit.disabled=value; wInp.readOnly=value;
+    publicTab.disabled=value; privateTab.disabled=value;reload.disabled=value;
+    document.getElementById('w-cancel').disabled=value;
+    if (value) { revision++; fetching=false; }
+  }
+  async function sendPublic() {
+    const text=wInp.value.trim();
+    if(!text) { status('请先写下希望公开的星愿。'); wInp.focus(); return; }
+    if(!onlineSite || busy)return;
+    lockWall(true); submit.textContent='正在放飞…';
+    try {
+      const key=author();
+      if(!pending || pending.text!==text || pending.c!==selColor)pending={ref:randomHex(16),text,c:selColor,...pickSlot()};
+      remember(pending.ref,'yes');
+      const saved=await remote('/wishes','POST',key,pending);
+      if(!validPublic(saved)||saved.ref!==pending.ref)throw new Error('暂未确认发布结果，请刷新星愿墙。');
+      publicStars=[saved,...publicStars.filter(x=>x.id!==saved.id)].sort((a,b)=>b.id-a.id).slice(0,12);
+      turns=[];older=[];syncWishUI();pending=null; drafts[1]=''; wInp.value=''; wCnt.textContent='0/28'; wInp.blur();
+      wOv.classList.remove('open');
+      launchWish(saved.text,saved.c,saved);
+      status('已发布'); loaded=true;
+    } catch(e) { status(e.message); showToast(e.message); }
+    finally { lockWall(false); submit.textContent='✦ 公开放飞'; }
+  }
+  async function removePublic(s) {
+    if(busy)return;
+    lockWall(true); status('正在移除…');
+    try {
+      await remote('/wishes?id='+s.id,'DELETE',author());
+      remember(s.ref,'no'); publicStars=publicStars.filter(x=>x.id!==s.id);
+      older=older.filter(x=>x.id!==s.id); popEl.classList.remove('show');
+      status('已从公开星空移除'); syncWishUI();
+    } catch(e) { status(e.message); return; }
+    finally { lockWall(false); }
+    refreshPublic(turns,true);
+  }
+  privateTab.addEventListener('click',()=>selectPage(false));
+  publicTab.addEventListener('click',()=>selectPage(true));
+  reload.addEventListener('click',()=>refreshPublic([],true));
+  back.addEventListener('click',()=>refreshPublic(turns.slice(0,-1),true));
+  more.addEventListener('click',()=>{if(nextCursor)refreshPublic([...turns,nextCursor],true);});
+  if(onlineSite){
+    let ticks=0;
+    setInterval(()=>{
+      const active=sharing && wOv.classList.contains('open');
+      const delay=missed?Math.min(16,2**Math.min(4,missed)):(active?1:4);
+      if(!document.hidden && ++ticks>=delay) {
+        ticks=0; refreshPublic();
+      }
+    },8000);
+    window.addEventListener('focus',()=>refreshPublic());
+    document.addEventListener?.('visibilitychange',()=>{if(!document.hidden)refreshPublic();});
+    window.addEventListener('online',()=>refreshPublic());
+  } else {
+    publicTab.textContent='公开星空 · 仅在线版';
+    publicTab.disabled=true;
+    note.textContent='离线版只保存在本机。打开在线版即可和朋友一起许愿。';
   }
 
-  bWish.addEventListener('click', (e) => { e.stopPropagation(); syncWishUI(); wCnt.textContent = `${wInp.value.length}/28`; wOv.classList.add('open'); setTimeout(() => wInp.focus(), 160); });
-  wInp.addEventListener('input', () => { wCnt.textContent = `${wInp.value.length}/28`; });
-  document.getElementById('w-chips').addEventListener('click', (e) => { e.stopPropagation(); const c = e.target.closest('.chip'); if (c) { wInp.value = c.textContent.slice(0, 28); wCnt.textContent = `${wInp.value.length}/28`; wInp.focus(); } });
-  document.getElementById('w-colors').addEventListener('click', (e) => {
-    e.stopPropagation(); const b = e.target.closest('.cbtn'); if (!b) return;
-    selColor = b.dataset.c || 'gold';
-    document.querySelectorAll('.cbtn').forEach(el => el.classList.toggle('sel', el === b));
+  function syncWishUI() {
+    const n = wishStars.length + publicStars.length;
+    wBadge.textContent = (n > 99 ? '99+' : n || ''); wBadge.classList.toggle('show',n>0);
+    const pub=sharing, list=pub?(turns.length?older:publicStars):wishStars.slice().reverse();
+    wBook.classList.toggle('has', pub || list.length>0);
+    wBookT.textContent=pub?('公开星愿墙 · '+(turns.length?'第 '+(turns.length+1)+' 页':'最新')):'本机星愿簿 · '+wishStars.length+' 颗';
+    pages.hidden=!pub || (!turns.length && !nextCursor);
+    back.disabled=!turns.length; more.disabled=!nextCursor;
+    const scroll=wBookL.scrollTop;
+    wBookL.innerHTML='';
+    if(pub && !list.length) {
+      const empty=document.createElement('p');empty.className='empty';
+      empty.textContent=!loaded?'同步后，大家的星愿会出现在这里。':turns.length?'这一页已没有星愿，看看上一页吧。':'这里还很安静，点亮第一颗星吧。';
+      wBookL.appendChild(empty);
+    }
+    list.forEach(s => {
+      const row=document.createElement('div'); row.className='witem';
+      const mb=document.createElement('button');mb.className='wmain';mb.type='button';
+      const dot=document.createElement('span'); dot.className='dot';
+      dot.style.background=(WCOLS[s.c]||WCOLS.gold).hex;
+      dot.style.boxShadow='0 0 6px '+dot.style.background;
+      const label=document.createElement('span');label.className='wtxt';
+      label.textContent=s.text;
+      mb.append(dot,label);
+      if(pub) {
+        const stamp=document.createElement('small');
+        stamp.textContent=(mine(s)?'我 · ':'')+fmtTime(s.ts).replace(' 点亮','');
+        label.appendChild(stamp);
+      }
+      mb.onclick=e=>{e.stopPropagation();if(!busy){closeBook();showPop(s);}};
+      row.append(mb);
+      if(!pub||mine(s)) {
+        const db=document.createElement('button');db.className='wdel';db.type='button';db.textContent='移除';
+        db.onclick=e=>{
+          e.stopPropagation();if(busy)return;
+          if(!db.classList.contains('ok')){
+            db.classList.add('ok');db.textContent='确认移除';
+            setTimeout(()=>{db.classList.remove('ok');db.textContent='移除';},4000);
+            return;
+          }
+          if(pub){removePublic(s);return;}
+          wishStars=wishStars.filter(x=>x.id!==s.id);saveWishes();syncWishUI();popEl.classList.remove('show');
+        };
+        row.append(db);
+      }
+      wBookL.appendChild(row);
+    });
+    wBookL.scrollTop=scroll;
+  }
+  function closeBook(){
+    if(busy)return;
+    wOv.classList.remove('open'); wInp.blur(); bWish.focus();
+  }
+  bWish.addEventListener('click',e=>{
+    e.stopPropagation();selectPage(false);wCnt.textContent=wInp.value.length+'/28';
+    wOv.classList.add('open');
+    const card=wOv.querySelector('.card');card.scrollTop=0;
+    if(window.innerWidth>780)privateTab.focus();
   });
-  document.getElementById('w-cancel').addEventListener('click', (e) => { e.stopPropagation(); wOv.classList.remove('open'); wInp.blur(); });
-  wOv.addEventListener('click', (e) => { if (e.target === wOv) { wOv.classList.remove('open'); wInp.blur(); } });
-  const submitWish = () => { const t = wInp.value.trim() || '愿今冬平安喜乐，万事顺遂'; wOv.classList.remove('open'); wInp.value = ''; wInp.blur(); launchWish(t, selColor); };
-  document.getElementById('w-send').addEventListener('click', (e) => { e.stopPropagation(); submitWish(); });
-  wInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitWish(); });
+  wInp.addEventListener('input',()=>{wCnt.textContent=wInp.value.length+'/28';});
+  document.getElementById('w-chips').addEventListener('click',e=>{
+    e.stopPropagation();const c=e.target.closest('.chip');
+    if(c&&!busy){wInp.value=c.textContent.slice(0,28);wCnt.textContent=wInp.value.length+'/28';wInp.focus();}
+  });
+  document.getElementById('w-colors').addEventListener('click',e=>{
+    e.stopPropagation();const b=e.target.closest('.cbtn');if(!b||busy)return;
+    selColor=b.dataset.c||'gold';
+    document.querySelectorAll('.cbtn').forEach(el=>el.classList.toggle('sel',el===b));
+  });
+  document.getElementById('w-cancel').addEventListener('click',closeBook);
+  wOv.addEventListener('click',e=>{if(e.target===wOv)closeBook();});
+  wOv.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.isComposing)closeBook();});
+  function submitWish(){
+    if(busy||!wOv.classList.contains('open'))return;
+    if(sharing)return sendPublic();
+    const text=wInp.value.trim()||'愿今冬平安喜乐，万事顺遂';
+    closeBook(); drafts[0]=''; wInp.value='';launchWish(text,selColor);
+  }
+  submit.addEventListener('click',e=>{e.stopPropagation();submitWish();});
+  wInp.addEventListener('keydown',e=>{
+    if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229&&!e.repeat){
+      e.preventDefault?.();
+      if(sharing)submit.focus();else submitWish();
+    }
+  });
 
   window.addEventListener('resize', resize);
 
   /* 9. 启动主循环（帧级容错，绝不黑屏） */
-  loadWishes(); syncWishUI(); resize();
+  loadWishes(); syncWishUI(); resize(); refreshPublic();
   showToast('轻点伙伴打招呼 · 点月亮看流星雨 · 滑动旋转圣诞树');
   let lastT = performance.now();
   function loop(now) {
