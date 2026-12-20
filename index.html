@@ -300,31 +300,31 @@
   const THEMES = [
     {
       label: '星河月夜 · Midnight Sapphire',
-      sky: ['#020614', '#0a1732', '#263e62'],
-      aurora1: [105, 211, 231], aurora2: [130, 126, 242], auroraA: 0.27,
+      sky: ['#040b20', '#102951', '#335885'],
+      aurora1: [105, 211, 231], aurora2: [130, 126, 242], auroraA: 0.34,
       moonHalo: [198, 226, 255],
-      farMtn: ['#364d71', '#192e4d'], midMtn: ['#1d3453', '#0b172b'], mist: [146, 188, 234],
-      snow: ['#7c9bbd', '#6688ac', '#49688f', '#2d476b', '#162541'],
+      farMtn: ['#456392', '#243f64'], midMtn: ['#28456a', '#102342'], mist: [146, 188, 234],
+      snow: ['#90b3d9', '#83aad2', '#6991bb', '#436992', '#20395b'],
       gold: [255, 224, 152], silver: [216, 232, 250], ice: [204, 236, 255], white: [255, 250, 240],
       orbs: [[196, 52, 78], [255, 218, 138], [238, 174, 170], [245, 249, 255]]
     },
     {
       label: '极光冰境 · Aurora Ice',
-      sky: ['#021018', '#072531', '#24525b'],
-      aurora1: [71, 235, 183], aurora2: [123, 119, 252], auroraA: 0.45,
+      sky: ['#031520', '#0a3549', '#306e78'],
+      aurora1: [71, 235, 183], aurora2: [123, 119, 252], auroraA: 0.49,
       moonHalo: [182, 242, 244],
-      farMtn: ['#365f67', '#163843'], midMtn: ['#214651', '#091f2b'], mist: [122, 210, 214],
-      snow: ['#83b5be', '#649aa7', '#427887', '#294e62', '#102934'],
+      farMtn: ['#437985', '#225060'], midMtn: ['#285d6c', '#0d3344'], mist: [122, 210, 214],
+      snow: ['#8fc4d1', '#7cb6c9', '#5d98aa', '#3c6e86', '#1c3d50'],
       gold: [255, 230, 168], silver: [222, 238, 252], ice: [210, 242, 255], white: [250, 253, 255],
       orbs: [[196, 52, 78], [255, 224, 156], [238, 178, 174], [246, 250, 255]]
     },
     {
       label: '暮雪绯梦 · Rose Twilight',
-      sky: ['#100718', '#261435', '#52314e'],
-      aurora1: [252, 157, 188], aurora2: [194, 135, 247], auroraA: 0.34,
+      sky: ['#160b23', '#391f4f', '#704569'],
+      aurora1: [252, 157, 188], aurora2: [194, 135, 247], auroraA: 0.39,
       moonHalo: [252, 220, 216],
-      farMtn: ['#584265', '#32243e'], midMtn: ['#3e2c4d', '#1b142d'], mist: [204, 156, 186],
-      snow: ['#a78da9', '#8c7398', '#6b557f', '#433456', '#23182f'],
+      farMtn: ['#765a83', '#483757'], midMtn: ['#563e6a', '#2d2142'], mist: [204, 156, 186],
+      snow: ['#b89dbf', '#ae8db5', '#89709e', '#634973', '#362540'],
       gold: [255, 218, 166], silver: [242, 224, 238], ice: [252, 232, 246], white: [255, 246, 240],
       orbs: [[198, 66, 92], [255, 218, 166], [244, 178, 186], [255, 246, 242]]
     }
@@ -569,6 +569,7 @@
     return c;
   }
   const gWhite = makeGlow(255, 255, 255), gGold = makeGlow(255, 224, 152);
+  const gAmber = makeGlow(255, 179, 84);
   const gIce = makeGlow(156, 232, 255), gRose = makeGlow(255, 168, 204);
   const wishGlow = { gold: gGold, ice: gIce, rose: gRose, silver: gWhite };
 
@@ -889,11 +890,13 @@
           const reach = ((Math.max(0,v-5)*sil.width + u + (snow ? 0 : 6))*4)+3;
           const edge = id.startsWith('bossCurl') ? 0 : 1 - (mask[reach] + mask[reach+8] + mask[reach+12]) / 765;
           const warm = side * (.049 + .25*edge) * (.62+.38*high);
-          const strength = .60 + .121*side + .146*high;
           const grey = pixels[k]*.27 + pixels[k+1]*.58 + pixels[k+2]*.15;
+          // 雪面反光提亮背光处的毛发，越靠近雪地越强，保留亮部细节。
+          const bounce = (.155 - .065*high) * (1 - .74*smooth(clamp01((grey-165)/90)));
+          const strength = .60 + .121*side + .146*high + bounce;
           const catchlight = (v > 53 && v < 92) ? smooth(clamp01((grey-207)/44))*.68 : 0;
           for(let i=0;i<3;i++){
-            const tone = mix(pixels[k+i],grey,.115)*strength;
+            const tone = mix(pixels[k+i],grey,.075)*strength;
             const cool = th.mist[i] * (.052 + (.26+.74*grey/255) * (1-side) * .108);
             const reflected = (th.moonHalo[i] - 195) * (.26-.18*side) * (grey/255);
             pixels[k+i] = mix(tone + cool + reflected + th.gold[i]*warm, pixels[k+i],catchlight);
@@ -1262,6 +1265,8 @@
     const w = image.width, h = image.height;
     const sky = th.sky.map(hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)));
     const field = c.createImageData(w, h);
+    // 月光穿过薄云，在月晕外继续漫射。用屏幕距离保持横竖屏的光照比例。
+    const scatterRadius = Math.max(4.6 * L.moonR, .24 * H);
     for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
       const x = px / w, y = py / h;
       const stop = clamp01(y / .74) * 2, base = Math.min(1, Math.floor(stop));
@@ -1271,13 +1276,16 @@
       const clouds = noise(x * 8 + 3, y * 9 + 10) * .62 + noise(x * 25 + 18, y * 36 + 26) * .38;
       const dust = Math.exp(-((dy + .016 * Math.cos(x * 18)) ** 2) / .00015) * clouds;
       const milkyWay = blur * (.013 + clouds * .048) + band * clouds * .066 - dust * .027;
-      const horizon = .047 * Math.exp(-((y - .58) ** 2) / .022) * (.28 + .72 * noise(x * 5 + 38, 12));
-      const vignette = 1 - .23 * Math.pow(Math.abs(x - .49) * 2, 2) * (1 - .62 * y);
+      const dx = (x * W - L.moonX) / scatterRadius, dyMoon = (y * H - L.moonY) / scatterRadius;
+      const moonlight = (.074 + .05 * clouds) * Math.exp(-dx*dx - .85*dyMoon*dyMoon);
+      const horizon = .073 * Math.exp(-((y - .58) ** 2) / .022) * (.28 + .72 * noise(x * 5 + 38, 12));
+      const vignette = 1 - .145 * Math.pow(Math.abs(x - .49) * 2, 2) * (1 - .62 * y);
       const dither = (grain(px + 17, py + 36) - .5) * 2.4;
       const i = (py * w + px) * 4;
       for (let k = 0; k < 3; k++) {
         field.data[i + k] = (mix(sky[base][k], sky[base + 1][k], stop - base)
-          + milkyWay * mix(th.moonHalo[k], th.aurora2[k], .44) + horizon * th.mist[k]) * vignette + dither;
+          + milkyWay * mix(th.moonHalo[k], th.aurora2[k], .44)
+          + (horizon + moonlight) * th.mist[k]) * vignette + dither;
       }
       field.data[i + 3] = 255;
     }
@@ -1353,7 +1361,7 @@
       const base = rgb(n ? th.midMtn[0] : th.farMtn[0]);
       const shade = rgb(n === 2 ? th.midMtn[1] : th.farMtn[1]);
       const step = Math.ceil(count * .009), relief = Math.min(H, W * 1.03);
-      const contrast = [.81,.405,.06][n], mist = [.065,.025,0][n], haze = [.215,.145,.05][n];
+      const contrast = [.92,.46,.075][n], mist = [.065,.025,0][n], haze = [.215,.145,.05][n];
       for (let i = 0; i < count; i++) {
         const x = i / count, topY = line[i], before = line[Math.max(0, i - step)], after = line[Math.min(count - 1, i + step)];
         const slope = (after - before) / (.029 * relief);
@@ -1392,7 +1400,7 @@
       const lean = (needles() - .5) * h * .094;
       const tiers = Math.max(6, Math.min(19, Math.round(h * .19 + 5)));
       const bark = far ? th.midMtn[0] : th.midMtn[1];
-      const lit = far ? .125 : .124 + needles() * .204;
+      const lit = far ? .16 : .155 + needles() * .225;
       const offsets = [];
       c.save(); c.translate(x, base - h);
       c.transform(1, 0, -lean / h, 1, lean, 0);
@@ -1478,7 +1486,7 @@
     const [field, paper] = layer(image.width, (H - start) * scale);
     const snow = paper.createImageData(field.width, field.height);
     const stops = th.snow.map(rgb);
-    const lamps = [th.gold[0]+35,th.gold[1]+1,th.gold[2]-9];
+    const lamps = [th.gold[0]+43,th.gold[1]+6,th.gold[2]+7];
     const spread = Math.max((friends[1].x - friends[0].x) * 1.84, L.treeR * 1.95);
     for (let j = 0; j < field.height; j++) for (let i = 0; i < field.width; i++) {
       const x = i / field.width, y = mix(start, H, j / field.height);
@@ -1486,10 +1494,11 @@
       const grainy = grain(i,j), coarse = noise(9*x,15*z+63), fine = noise(90*x,104*z);
       const drift = .54*coarse + .21*fine + .25*noise(21*x,43*z+4) - .5;
       const stop = clamp01(z*1.01 - .061*drift) * 4, k = Math.min(3,Math.floor(stop));
-      const reflection = Math.exp(-(((x*W-L.moonX)/(W*(.076+.19*z)))**2)) * (.9+.68*drift);
-      const glowX = (x*W-L.treeX) / spread, glowY = (y - L.treeY - .28 * unit) / (ground - L.treeY + .38*unit);
-      const gold = Math.exp(-1.16*glowX**2 - 1.37*glowY**2) * (.515 + drift*.16);
-      const ice = .019 + reflection * .21 + drift * .105;
+      const reflection = Math.exp(-(((x*W-L.moonX)/(W*(.105+.21*z)))**2)) * (.9+.68*drift);
+      // 树下暖光沿着雪坡铺到爪边，在前景逐渐过渡回冷色。
+      const glowX = (x*W-L.treeX) / spread, glowY = (y - L.treeY - .54*unit) / (ground - L.treeY + .4*unit);
+      const gold = Math.exp(-1.1*glowX**2 - 1.48*glowY**2) * (.615 + drift*.16);
+      const ice = .028 + reflection * .285 + drift * .14;
       const pos = (j * field.width + i)*4;
       for (let ch = 0; ch < 3; ch++) {
         let tint = mix(stops[k][ch], stops[k+1][ch], stop-k);
@@ -1555,7 +1564,17 @@
     c.restore();
     fog(.725, .86, .04, .20);
 
-
+    // 树冠遮住的天光在树脚后方留下柔和的冷影，衬出靠近雪线的灯串。
+    c.save();
+    c.translate(L.treeX, L.treeY - .066 * H);
+    c.scale(1.32 * L.treeR, .117 * H);
+    const shade = c.createRadialGradient(0,0,0,0,0,1);
+    const shadow = rgb(th.midMtn[1]);
+    shade.addColorStop(0, rgba(shadow, .32));
+    shade.addColorStop(.55, rgba(shadow, .166));
+    shade.addColorStop(1, rgba(shadow, 0));
+    c.fillStyle = shade; c.fillRect(-1,-1,2,2);
+    c.restore();
     return { image, top };
   }
 
@@ -1831,7 +1850,7 @@
     }
     const rAge = time - S.rippleT, rBoost = (rAge >= 0 && rAge < 1.8) ? Math.sin((1 - rAge / 1.8) * Math.PI) * 0.32 : 0;
     const br = 0.92 + 0.08 * Math.sin(time * 1.8) + rBoost, pRx = safeR(L.treeR * 1.53 * (1 + rBoost * 0.22));
-    ctx.translate(L.treeX, L.treeY + 6); ctx.scale(pRx, pRx * .31);
+    ctx.translate(L.treeX, L.treeY + friends[0].h * .235); ctx.scale(pRx, pRx * .36);
     const pGr = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
     pGr.addColorStop(0, `rgba(255,226,158,${Math.min(0.39, 0.213 * br)})`);
     pGr.addColorStop(0.43, `rgba(255,192,112,${Math.min(0.19, 0.109 * br)})`);
@@ -1869,13 +1888,13 @@
         const bl = Math.pow(0.5 + 0.5 * Math.sin(time * p.sp + p.ph), 4.5);
         if (bl > 0.18 || rb > 0.2) { const r = safeR(p.s * sc * (0.7 + bl * 0.75 + rb * 0.6)); ctx.globalAlpha = Math.min(1, (bl * 0.9 + rb * 0.7) * df); ctx.drawImage(gGlint, sx - r, sy - r, r * 2, r * 2); ctx.globalAlpha = 1; }
       } else if (p.t === 'r') {
-        const wv = 0.55 + 0.45 * Math.sin(time * 3 - p.u * 12 + p.ph), a = Math.min(1, (0.62 + 0.52 * wv) * df + rb * 0.55);
+        const wv = 0.55 + 0.45 * Math.sin(time * 3 - p.u * 12 + p.ph), a = Math.min(1, (0.74 + 0.52 * wv) * df + rb * 0.55);
         const rad = safeR(p.s * sc * (1 + wv * 0.3 + rb * 0.45));
         ctx.fillStyle = rgba(p.pr ? th.white : th.gold, a); ctx.beginPath(); ctx.arc(sx, sy, safeR(rad * 0.65), 0, 6.283); ctx.fill();
-        ctx.globalAlpha = a * 0.67; ctx.drawImage(p.pr ? gWhite : gGold, sx - rad * 2.6, sy - rad * 2.6, rad * 5.2, rad * 5.2); ctx.globalAlpha = 1;
+        ctx.globalAlpha = a * 0.79; ctx.drawImage(p.pr ? gWhite : gAmber, sx - rad * 3.4, sy - rad * 3.4, rad * 6.8, rad * 6.8); ctx.globalAlpha = 1;
       } else {
         let col = p.tn > 0.72 ? th.gold : p.tn > 0.52 ? th.white : p.tn > 0.26 ? th.ice : th.silver;
-        let a = (0.28 + 0.48 * tw) * df, rad = safeR(p.s * sc);
+        let a = (0.34 + 0.52 * tw) * df, rad = safeR(p.s * sc);
         if (rb > 0.05) { col = S.rippleCol || th.gold; a = Math.min(1, a + rb * 0.65); rad = safeR(rad * (1 + rb * 0.55)); }
         ctx.fillStyle = rgba(col, a); ctx.beginPath(); ctx.arc(sx, sy, safeR(rad * 0.85), 0, 6.283); ctx.fill();
       }
